@@ -1,0 +1,2750 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>黑名單車輛停車監控系統</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg-canvas: #060709;
+    --bg-surface: #0e0f12;
+    --bg-elevated: #15161a;
+    --bg-subtle: #0a0b0d;
+    --bg-hover: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.075);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text-primary: #f4f4f5;
+    --text-secondary: #a1a1aa;
+    --text-muted: #6b6b76;
+    --carbon: rgba(255, 255, 255, 0.018);
+    --topbar-bg: linear-gradient(90deg, #1a0609 0%, #0e0f12 38%, #0e0f12 100%);
+
+    --accent: #e4102f;
+    --accent-hover: #ff2d4a;
+    --accent-soft: rgba(228, 16, 47, 0.15);
+    --accent-border: rgba(228, 16, 47, 0.5);
+    --accent-glow: 0 0 18px rgba(228, 16, 47, 0.45);
+    --info: #38bdf8;
+
+    --success: #22c55e;
+    --success-soft: rgba(34, 197, 94, 0.11);
+    --success-border: rgba(34, 197, 94, 0.32);
+
+    --danger: #ff2d55;
+    --danger-soft: rgba(255, 45, 85, 0.17);
+    --danger-border: #ff2d55;
+
+    --warning: #f59e0b;
+    --warning-soft: rgba(245, 158, 11, 0.14);
+    --warning-border: rgba(245, 158, 11, 0.38);
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 22px rgba(0, 0, 0, 0.22);
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.7);
+    --scroll-thumb: rgba(148, 163, 184, 0.24);
+  }
+
+  :root[data-theme="light"] {
+    --bg-canvas: #f1f5f9;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f8fafc;
+    --bg-subtle: #eef2f7;
+    --bg-hover: rgba(15, 23, 42, 0.045);
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --carbon: rgba(15, 23, 42, 0.02);
+    --topbar-bg: linear-gradient(90deg, #fff1f2 0%, #ffffff 38%, #ffffff 100%);
+
+    --accent: #d10a26;
+    --accent-hover: #b0081f;
+    --accent-soft: rgba(209, 10, 38, 0.08);
+    --accent-border: rgba(209, 10, 38, 0.3);
+    --accent-glow: 0 2px 10px rgba(209, 10, 38, 0.25);
+    --info: #0284c7;
+
+    --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.09);
+    --success-border: rgba(5, 150, 105, 0.28);
+
+    --danger: #e11d48;
+    --danger-soft: rgba(225, 29, 72, 0.12);
+    --danger-border: #e11d48;
+
+    --warning: #d97706;
+    --warning-soft: rgba(217, 119, 6, 0.11);
+    --warning-border: rgba(217, 119, 6, 0.35);
+
+    --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 6px 16px rgba(15, 23, 42, 0.04);
+    --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.18);
+    --scroll-thumb: rgba(100, 116, 139, 0.3);
+  }
+
+  :root {
+    --font-sans: "Inter", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    --font-display: "Bahnschrift", "DIN Alternate", "Segoe UI", "Microsoft JhengHei UI", sans-serif;
+    --radius-lg: 6px;
+    --radius-md: 5px;
+    --radius-sm: 4px;
+    --chamfer: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 99px; }
+
+  body {
+    font-family: var(--font-sans);
+    background:
+      repeating-linear-gradient(45deg, var(--carbon) 0 2px, transparent 2px 4px),
+      repeating-linear-gradient(-45deg, var(--carbon) 0 2px, transparent 2px 4px),
+      var(--bg-canvas);
+    color: var(--text-primary);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  svg.ico {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  /* ── Top Navigation Bar ── */
+  .topbar {
+    height: 60px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: var(--topbar-bg);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+    position: relative;
+  }
+  .topbar::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+    background: linear-gradient(90deg, var(--accent) 0%, rgba(228, 16, 47, 0.35) 28%, transparent 62%);
+    pointer-events: none;
+  }
+
+  .brand-group { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .brand-text { min-width: 0; }
+  .brand-text h1 {
+    font-family: var(--font-display); font-style: italic;
+    font-size: 16px; font-weight: 700; letter-spacing: 0.4px;
+    display: flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0;
+  }
+  .brand-text h1 > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .ver-pill { flex-shrink: 0; }
+  .ver-pill {
+    font-family: var(--font-display); font-style: italic; font-size: 11px; font-weight: 700;
+    padding: 1px 9px 1px 7px;
+    background: var(--accent); color: #fff;
+    clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  }
+  .meta-row {
+    display: flex; align-items: center; gap: 6px; margin-top: 2px;
+    font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; min-width: 0;
+  }
+  .meta-row > span:not(.meta-dot) { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .meta-row > span:first-child { flex-shrink: 0; }
+  .meta-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .tb-group { display: flex; align-items: center; gap: 6px; }
+  .tb-sep { width: 1px; height: 26px; background: var(--border-strong); margin: 0 2px; flex-shrink: 0; }
+
+  /* Dual-PC Machine Switcher (A機 / B機) */
+  .slot-switch {
+    display: inline-flex; align-items: center;
+    background: var(--bg-subtle); border: 1px solid var(--border);
+    border-radius: var(--radius-md); padding: 2px; gap: 2px;
+  }
+  .slot-btn {
+    border: none; background: transparent; color: var(--text-secondary);
+    font-family: var(--font-sans); font-size: 11.5px; font-weight: 700;
+    padding: 5px 9px; border-radius: 7px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .slot-btn.active {
+    background: var(--accent); color: #fff; box-shadow: var(--accent-glow);
+  }
+  .slot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Thread Stepper */
+  .thread-box {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 9px; background: var(--bg-subtle);
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+  }
+  .thread-box .lbl { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+  .step-btn {
+    width: 22px; height: 22px; border-radius: 5px;
+    border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-primary);
+    font-family: var(--font-mono); font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-strong); }
+  .step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .thread-box input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 72px; height: 5px; border-radius: 99px; background: var(--border-strong); outline: none; cursor: pointer;
+  }
+  .thread-box input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
+  .thread-box input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+  }
+  .thread-val {
+    min-width: 38px; text-align: center; font-family: var(--font-mono);
+    font-size: 12px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums;
+  }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 99px;
+    background: var(--bg-subtle); border: 1px solid var(--border);
+    font-size: 11.5px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+    min-width: 172px; max-width: 172px; white-space: nowrap;
+  }
+  .status-pill #statusTxt { overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+  .dot.live { background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); animation: pulseDot 1.6s infinite; }
+  .dot.boot { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); animation: pulseDot 1s infinite; }
+  .dot.wait { background: var(--info); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16); }
+  @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 34px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid transparent;
+    font-family: var(--font-sans); font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s ease; white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary, .btn-danger, .btn-f88, .btn-f88-stop {
+    border-radius: 0; padding: 0 18px;
+    font-family: var(--font-display); font-style: italic; font-size: 13px; font-weight: 700; letter-spacing: 0.5px;
+    clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  }
+  .btn-primary { background: linear-gradient(180deg, #ff2440 0%, var(--accent) 55%, #b30a22 100%); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #ff4a62 0%, var(--accent-hover) 100%); }
+  .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+  .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+  .btn-f88 { background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 55%, #1d4ed8 100%); color: #fff; }
+  .btn-f88:hover:not(:disabled) { background: linear-gradient(180deg, #93c5fd 0%, #60a5fa 100%); }
+  .btn-f88-stop { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border-color: #3b82f6; }
+  .btn-f88-stop:hover:not(:disabled) { background: #3b82f6; color: #fff; }
+
+  /* ── 平台分頁：每個平台各自一頁，不混在一起 ── */
+  .plat-tabs {
+    flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    padding: 8px 12px; background: var(--bg-surface); border-bottom: 1px solid var(--border);
+  }
+  .plat-tab {
+    --t-color: var(--accent);
+    position: relative; display: flex; align-items: center; gap: 10px; min-width: 0;
+    padding: 8px 14px; cursor: pointer; text-align: left;
+    background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-md);
+    color: var(--text-secondary); font-family: var(--font-sans); transition: all 0.15s ease;
+  }
+  .plat-tab:hover { border-color: var(--border-strong); color: var(--text-primary); }
+  .plat-tab.active {
+    background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%);
+    border-color: var(--t-color); color: var(--text-primary);
+    box-shadow: inset 0 -3px 0 var(--t-color);
+  }
+  .plat-tab[data-tab="parkboss"] { --t-color: #19d3ff; }
+  .plat-tab[data-tab="fortune88"] { --t-color: #3b82f6; }
+  .plat-tab[data-tab="dodohome"] { --t-color: #f59e0b; }
+  .pt-mark { width: 5px; height: 26px; background: var(--t-color); transform: skewX(-18deg); flex-shrink: 0; opacity: 0.35; }
+  .plat-tab.active .pt-mark { opacity: 1; box-shadow: 0 0 10px var(--t-color); }
+  .pt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+  .pt-name { font-family: var(--font-display); font-style: italic; font-size: 14px; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
+  .pt-sub { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .plat-tab .dot { margin-left: auto; }
+
+  /* 分頁上方的操作列：啟動、名單管理、該平台專屬設定 */
+  .action-bar {
+    flex-shrink: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 9px 12px; background: var(--bg-surface);
+    border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+  }
+  .ab-desc { flex: 1 1 200px; min-width: 0; font-size: 11.5px; color: var(--text-secondary); line-height: 1.5; }
+  .ab-desc b { color: var(--text-primary); }
+  .btn-list { height: 34px; }
+  .btn-list b { font-family: var(--font-mono); color: var(--text-primary); }
+
+  /* 只在某個分頁才顯示的元件 */
+  body:not([data-tab="utaggo"]) .only-ut,
+  body:not([data-tab="parkboss"]) .only-pb,
+  body:not([data-tab="fortune88"]) .only-f88,
+  body:not([data-tab="dodohome"]) .only-ddh,
+  body[data-tab="fortune88"] .not-f88,
+  body[data-tab="dodohome"] .not-f88 { display: none !important; }
+
+  /* 執行紀錄依分頁分開顯示（sys 是共用訊息） */
+  body[data-tab="utaggo"] #logBody .ll:not([data-src="utaggo"]):not([data-src="sys"]),
+  body[data-tab="parkboss"] #logBody .ll:not([data-src="parkboss"]):not([data-src="sys"]),
+  body[data-tab="fortune88"] #logBody .ll:not([data-src="fortune88"]):not([data-src="sys"]),
+  body[data-tab="dodohome"] #logBody .ll:not([data-src="dodohome"]):not([data-src="sys"]) { display: none !important; }
+  .btn-secondary { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-strong); }
+  .btn-secondary.active-toggle { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-border); }
+  .btn-icon { width: 34px; padding: 0; }
+
+  /* ── Split Workspace ── */
+  .workspace { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+
+  /* Left Sidebar: 2,000-Plate Matrix */
+  .sidebar {
+    width: 290px; flex-shrink: 0; background: var(--bg-surface);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    transition: width 0.24s ease, opacity 0.2s ease; overflow: hidden;
+  }
+  .sidebar.collapsed { width: 0; opacity: 0; border-right-width: 0; }
+  .side-head { padding: 11px 12px 9px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .side-title-row { display: flex; align-items: center; justify-content: space-between; }
+  .side-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .side-counts { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-secondary); }
+  .search-wrap { position: relative; display: flex; align-items: center; }
+  .search-wrap svg.ico { position: absolute; left: 9px; width: 13px; height: 13px; color: var(--text-muted); pointer-events: none; }
+  .search-input {
+    width: 100%; height: 30px; padding: 0 8px 0 28px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text-primary);
+    font-family: var(--font-mono); font-size: 11.5px; outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .seg-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px;
+    background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px solid var(--border);
+  }
+  .seg-btn {
+    border: none; background: transparent; color: var(--text-secondary);
+    font-family: var(--font-sans); font-size: 11px; font-weight: 600;
+    padding: 4px 0; border-radius: 5px; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--bg-surface); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+
+  .plate-grid {
+    flex: 1; overflow-y: auto; padding: 8px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-content: start;
+  }
+  .empty-plates { grid-column: 1 / -1; padding: 32px 12px; text-align: center; font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+  .plate-item {
+    padding: 6px 8px; border-radius: var(--radius-sm);
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .plate-code { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+  .plate-tag { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); opacity: 0.45; }
+  .pl-sub { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plate-item.clean { background: var(--success-soft); border-color: var(--success-border); }
+  .plate-item.clean .plate-code, .plate-item.clean .pl-sub { color: var(--success); }
+  .plate-item.clean .plate-tag { background: var(--success); opacity: 1; }
+  .plate-item.hit { grid-column: 1 / -1; background: var(--danger-soft); border: 1.5px solid var(--danger); order: -10; }
+  .plate-item.hit .plate-code { color: var(--danger); font-size: 12.5px; }
+  .plate-item.hit .plate-tag { width: 8px; height: 8px; background: var(--danger); opacity: 1; }
+  .plate-item.hit .pl-sub { color: var(--text-primary); font-weight: 600; }
+  .plate-item.fail { background: var(--warning-soft); border-color: var(--warning-border); }
+  .plate-item.fail .plate-code { color: var(--warning); }
+  .plate-item.checking { animation: checkBlink 1s ease-in-out infinite; }
+  @keyframes checkBlink {
+    0%, 100% { background: var(--bg-elevated); border-color: var(--border); }
+    50% { background: var(--bg-hover); border-color: var(--border-strong); }
+  }
+  .plate-item.checking .plate-code { color: var(--text-secondary); }
+  .plate-item.checking .plate-tag { background: var(--text-secondary); animation: tagPulse 1s ease-in-out infinite; }
+  @keyframes tagPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+  /* ── Wave Charts (Task-Manager style) — 只有多機並行時才顯示 ── */
+  .wave-row { display: none; gap: 8px; }
+  body.multi-host .wave-row { display: flex; }
+  .wave-card {
+    flex: 1; background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 0; padding: 7px 10px 5px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .wave-label { font-size: 11px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .wave-label .wl-name { display: flex; align-items: center; gap: 5px; }
+  .wave-label .wl-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .wave-label .wl-qps { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+  .wave-canvas { width: 100%; height: 48px; display: block; border-radius: 4px; background: var(--bg-subtle); }
+
+  /* ── Right Main Cockpit ── */
+  .main-pane {
+    flex: 1; min-width: 0; padding: 12px 16px;
+    display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+  }
+
+  /* Row 1: Refined Dual Circular Instrument Gauges + 4 KPI Strip */
+  .top-telemetry {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) 1.5fr;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  /* ── 跑車儀表卡片（MSI 風：切角、碳纖、紅色邊光） ── */
+  .gauge-card {
+    --g-color: var(--accent);
+    position: relative;
+    background:
+      radial-gradient(120% 70% at 50% 42%, rgba(255, 255, 255, 0.035) 0%, transparent 60%),
+      linear-gradient(180deg, #121318 0%, #0a0b0e 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    clip-path: var(--chamfer);
+    padding: 10px 14px 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #f4f4f5;
+  }
+  .gauge-card.g-pb { --g-color: #19d3ff; }
+  .gauge-card.g-f88 { --g-color: #3b82f6; }
+  .gauge-card::before {
+    content: ""; position: absolute; left: 0; top: 0; width: 46%; height: 2px;
+    background: linear-gradient(90deg, var(--g-color), transparent);
+  }
+  .gauge-card::after {
+    content: ""; position: absolute; right: 0; bottom: 0; width: 30%; height: 2px;
+    background: linear-gradient(270deg, var(--g-color), transparent); opacity: 0.6;
+  }
+  .gauge-hdr {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .g-title {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--font-display); font-style: italic; font-size: 14px; font-weight: 700;
+    letter-spacing: 0.4px; color: #f4f4f5; white-space: nowrap;
+  }
+  .g-mark {
+    width: 5px; height: 15px; background: var(--g-color);
+    transform: skewX(-18deg); box-shadow: 0 0 10px var(--g-color);
+  }
+  .g-peak {
+    font-family: var(--font-display); font-style: italic; font-size: 11.5px; font-weight: 700;
+    color: #a1a1aa; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .g-peak b { color: var(--g-color); font-size: 13px; }
+  .badge-mini {
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+    padding: 2px 7px; border-radius: 4px;
+    background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-secondary);
+  }
+  .gauge-svg { width: 100%; max-width: 236px; height: auto; margin-top: 2px; overflow: visible; }
+  .gauge-foot {
+    width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    margin-top: 4px; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .gauge-foot > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .gauge-foot > div:nth-child(2) { align-items: center; }
+  .gauge-foot > div:nth-child(3) { align-items: flex-end; }
+  .gauge-foot span { font-size: 10px; color: #7c7c86; letter-spacing: 0.5px; }
+  .gauge-foot strong {
+    font-family: var(--font-display); font-style: italic; font-size: 13.5px; font-weight: 700;
+    color: #f4f4f5; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .gauge-foot strong small { font-size: 10.5px; color: #7c7c86; font-weight: 600; }
+
+  /* Compact 2x2 KPI Grid on Right of Gauges */
+  .kpi-quad {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+  }
+  .kpi-card {
+    position: relative;
+    background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%);
+    border: 1px solid var(--border);
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    padding: 10px 13px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .kpi-card::before {
+    content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px;
+    background: var(--border-strong);
+  }
+  .kpi-card.alert-hit { border-color: var(--danger-border); background: var(--danger-soft); animation: hitPulse 1.4s ease-in-out infinite; }
+  .kpi-card.alert-hit::before { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+  @keyframes hitPulse { 0%, 100% { background: var(--danger-soft); } 50% { background: rgba(255, 45, 85, 0.3); } }
+  .kpi-lbl { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; }
+  .kpi-val { font-family: var(--font-display); font-style: italic; font-size: 25px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; letter-spacing: 0.3px; }
+  .kpi-sub { font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  /* ── Row 2: Task Manager Multi-Core IP Monitor + Fault Log ── */
+  .core-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: 11px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex-shrink: 0;
+  }
+  .core-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .core-title {
+    font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 7px;
+  }
+  .core-controls {
+    display: flex; align-items: center; gap: 8px; font-size: 11.5px;
+  }
+  .ram-pill {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    padding: 3px 9px; border-radius: 6px;
+    background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-secondary);
+  }
+  .mini-btn {
+    border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-secondary);
+    font-family: var(--font-sans); font-size: 11px; font-weight: 600;
+    padding: 3px 9px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .mini-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .mini-btn.on { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+
+  /* Multi-Core Processor Grid (Like Windows Task Manager CPU Logical Cores) */
+  .cores-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+    gap: 7px;
+    max-height: 175px;
+    overflow-y: auto;
+  }
+  .core-empty {
+    grid-column: 1 / -1;
+    padding: 14px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--bg-subtle);
+    border-radius: 0;
+    border: 1px dashed var(--border);
+  }
+  .core-tile {
+    padding: 7px 9px;
+    border-radius: 0;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    position: relative;
+  }
+  .core-top {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+  }
+  .core-badge {
+    font-family: var(--font-sans); font-size: 9.5px; font-weight: 700;
+    padding: 1px 5px; border-radius: 4px;
+  }
+  .core-mid {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .core-msg {
+    font-size: 10px; color: var(--text-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ct-name { display: flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 展開按鈕 */
+  .expand-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent);
+    font-family: var(--font-sans); font-size: 11px; font-weight: 700;
+    padding: 3px 10px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .expand-btn:hover { background: var(--accent); color: #fff; }
+  .expand-btn svg { width: 12px; height: 12px; transition: transform 0.2s ease; }
+  body.cores-expanded .expand-btn svg { transform: rotate(180deg); }
+
+  /* 工作管理員式的圖表說明列（只有展開時出現） */
+  .chart-legend {
+    display: none; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--text-muted); padding: 0 2px; margin-bottom: -3px;
+  }
+  .chart-legend b { font-family: var(--font-mono); color: var(--text-secondary); font-weight: 600; }
+
+  .core-chart { display: none; position: relative; height: 92px; margin: 2px 0 1px; }
+  .core-chart canvas {
+    width: 100%; height: 100%; display: block;
+    border: 1px solid var(--border-strong); background: var(--bg-subtle);
+  }
+  .cc-now {
+    position: absolute; right: 5px; top: 3px;
+    font-family: var(--font-display); font-style: italic; font-size: 13px; font-weight: 700;
+    color: var(--text-primary); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none;
+  }
+  .cc-now small { font-size: 9.5px; color: var(--text-muted); font-weight: 600; }
+  .core-detail {
+    display: none; grid-template-columns: repeat(3, 1fr); gap: 3px 8px;
+    font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums;
+  }
+  .core-detail > div { display: flex; flex-direction: column; min-width: 0; }
+  .core-detail b {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .core-tile.dead .core-detail b.cd-err, .core-detail b.cd-err.bad { color: var(--danger); }
+
+  /* 展開模式：執行紀錄收起，核心區撐滿，每顆核心變成速度圖 */
+  body.cores-expanded[data-tab="utaggo"] .log-card { display: none; }
+  body.cores-expanded .core-panel { flex: 1 0 auto; min-height: 360px; }
+  body.cores-expanded .cores-grid {
+    grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    gap: 9px; max-height: none; overflow: visible;
+  }
+  body.cores-expanded .core-tile { padding: 8px 10px 9px; gap: 5px; }
+  body.cores-expanded .chart-legend { display: flex; animation: coreExpandIn 0.3s ease both; }
+  body.cores-expanded .core-chart { display: block; animation: coreExpandIn 0.38s ease both; }
+  body.cores-expanded .core-detail { display: grid; animation: coreExpandIn 0.42s ease both; }
+  body.cores-expanded .core-mid { display: none; }
+  @keyframes coreExpandIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Online (Green / Active Task Manager Core) */
+  .core-tile.online {
+    border-color: var(--success-border);
+    border-left-color: var(--success);
+    background: var(--success-soft);
+  }
+  .core-tile.online .core-badge { background: var(--success-soft); color: var(--success); }
+
+  /* Booting / Throttled (Amber) */
+  .core-tile.booting, .core-tile.throttled {
+    border-color: var(--warning-border);
+    border-left-color: var(--warning);
+    background: var(--warning-soft);
+  }
+  .core-tile.booting .core-badge, .core-tile.throttled .core-badge {
+    background: var(--warning-soft); color: var(--warning);
+  }
+
+  /* DEAD / FAULTED (Vivid Red Alert Core!) */
+  .core-tile.dead {
+    border: 1.5px solid var(--danger-border);
+    border-left: 4px solid var(--danger);
+    background: var(--danger-soft);
+  }
+  .core-tile.dead .core-top { color: var(--danger); }
+  .core-tile.dead .core-badge { background: var(--danger); color: #fff; }
+  .core-tile.dead .core-msg { color: var(--danger); font-weight: 600; }
+
+  /* 雙主機才上色：A 機天藍、B 機紫色（故障時仍維持紅色警示）。
+     單機時不套用，核心卡維持主題狀態色（正常綠／啟動琥珀／故障紅）。 */
+  body.multi-host .core-tile.host-A:not(.dead) { background: rgba(14,165,233,0.10); border-color: rgba(14,165,233,0.38); border-left: 3px solid #0EA5E9; }
+  body.multi-host .core-tile.host-B:not(.dead) { background: rgba(168,85,247,0.10); border-color: rgba(168,85,247,0.38); border-left: 3px solid #A855F7; }
+  .host-chip { display: none; font-family: var(--font-sans); font-size: 9.5px; font-weight: 800; padding: 0 5px; border-radius: 0; color: #fff; margin-right: 4px; }
+  body.multi-host .host-chip { display: inline-block; }
+  .host-chip.A { background: #0EA5E9; }
+  .host-chip.B { background: #A855F7; }
+  .host-badge { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
+  .host-badge.multi { color: #fff; border-color: transparent; background: linear-gradient(90deg, #0EA5E9, #A855F7); }
+  .host-badge.single { color: var(--warning); border-color: var(--warning-border); background: var(--warning-soft); }
+  .host-badge:empty { display: none; }
+
+  /* Fault Diagnostics Log Strip Underneath Cores */
+  .fault-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    max-height: 76px;
+    overflow-y: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .fault-box.has-fault {
+    border-color: rgba(244, 63, 94, 0.35);
+  }
+  .fault-ok { color: var(--text-muted); font-family: var(--font-sans); font-size: 11.5px; }
+  .fault-row { color: var(--danger); display: flex; gap: 8px; }
+  .fault-row.throttled { color: var(--warning); }
+
+  /* ── Row 3: Live Execution Log ── */
+  .log-card {
+    flex: 1;
+    min-height: 130px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .log-head {
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg-elevated);
+  }
+  .log-title { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+  .log-stream {
+    flex: 1; overflow-y: auto; padding: 8px 14px;
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.6;
+    user-select: text; background: var(--bg-subtle);
+  }
+  .log-empty { color: var(--text-muted); font-family: var(--font-sans); font-size: 12px; padding: 18px 0; text-align: center; }
+  .ll { padding: 1px 6px; border-radius: 4px; white-space: pre-wrap; word-break: break-all; color: var(--text-secondary); }
+  .ll.found { background: var(--danger-soft); color: var(--danger); font-weight: 700; border-left: 3px solid var(--danger); margin: 2px 0; padding: 3px 9px; }
+  .ll.error { color: var(--danger); }
+  .ll.warn { color: var(--warning); }
+  .ll.cmd { color: var(--info); font-weight: 600; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(9, 13, 22, 0.65); backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center; z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: min(880px, 92vw); max-height: 84vh; background: var(--bg-surface);
+    border: 1px solid var(--border-strong); border-radius: 15px; box-shadow: var(--shadow-modal);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-hdr {
+    padding: 13px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; background: var(--bg-elevated);
+  }
+  .modal-hdr h2 { font-size: 14px; font-weight: 700; }
+  .modal-content { padding: 16px 18px; overflow-y: auto; }
+  .rep-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .rep-summary { padding: 12px 14px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--border); }
+  .rep-rate { font-family: var(--font-mono); font-size: 22px; font-weight: 800; }
+  .table-wrap { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; font-family: var(--font-mono); }
+  th, td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--border); }
+  th { background: var(--bg-elevated); color: var(--text-secondary); font-family: var(--font-sans); position: sticky; top: 0; }
+
+  /* 頂列：畫面變窄時，依序把次要文字收起來，避免擠在一起重疊 */
+  @media (max-width: 1720px) {
+    .tb-opt-label { display: none; }
+    .btn.tb-iconable { width: 34px; padding: 0; }
+  }
+  @media (max-width: 1520px) {
+    .thread-box .lbl { display: none; }
+    .thread-box input[type="range"] { width: 56px; }
+    .status-pill { min-width: 150px; max-width: 150px; }
+  }
+  @media (max-width: 1360px) {
+    .meta-row { display: none; }
+    .slot-btn { padding: 5px 7px; }
+  }
+
+  @media (max-width: 1100px) {
+    .top-telemetry { grid-template-columns: 1fr 1.2fr; }
+    .meta-row { display: none; }
+    .pt-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-text">
+        <h1>
+          <span>黑名單車輛停車監控系統</span>
+          <span id="verTag" class="ver-pill">v2.1.0</span>
+        </h1>
+        <div class="meta-row">
+          <span id="dbfInfo">載入名單中...</span>
+          <span class="meta-dot"></span>
+          <span id="proxyInfo">偵測代理線路中...</span>
+          <span class="meta-dot"></span>
+          <span id="hwInfo">偵測硬體中...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <!-- 工具區（各平台共用）；啟動按鈕與名單管理在下方各自的分頁裡 -->
+      <div class="tb-group">
+        <button class="btn btn-secondary tb-iconable" onclick="toggleDrawer()" title="展開或收合左側車牌即時清單">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+          <span class="tb-opt-label">車牌清單</span>
+        </button>
+
+        <button class="btn btn-secondary tb-iconable" onclick="openReport()" title="各平台歷史穩定度報表">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span class="tb-opt-label">報表</span>
+        </button>
+
+        <button class="btn btn-secondary tb-iconable" onclick="openQuota()" title="代理流量配額 — 查看剩餘可用 GB">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"></path><path d="M12 6v6l4 2"></path></svg>
+          <span class="tb-opt-label">流量</span>
+        </button>
+
+        <button class="btn btn-secondary btn-icon" onclick="checkUpdate()" title="從 GitHub 檢查並自動安裝新版本">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        </button>
+
+        <button class="btn btn-secondary btn-icon" onclick="toggleTheme()" title="切換深色 / 淺色主題">
+          <svg id="themeIcon" class="ico" viewBox="0 0 24 24"></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 平台分頁：點哪一個，下面就只顯示那個平台 -->
+  <nav class="plat-tabs">
+    <button class="plat-tab" data-tab="utaggo" onclick="setTab('utaggo')">
+      <span class="pt-mark"></span>
+      <span class="pt-text">
+        <span class="pt-name">uTagGo 停車場</span>
+        <span id="ptSubUt" class="pt-sub">名單 -- 筆 · 未啟動</span>
+      </span>
+      <span id="ptDotUt" class="dot"></span>
+    </button>
+    <button class="plat-tab" data-tab="parkboss" onclick="setTab('parkboss')">
+      <span class="pt-mark"></span>
+      <span class="pt-text">
+        <span class="pt-name">路邊停車</span>
+        <span id="ptSubPb" class="pt-sub">名單 -- 筆 · 未啟動</span>
+      </span>
+      <span id="ptDotPb" class="dot"></span>
+    </button>
+    <button class="plat-tab" data-tab="fortune88" onclick="setTab('fortune88')">
+      <span class="pt-mark"></span>
+      <span class="pt-text">
+        <span class="pt-name">台灣聯通停車場</span>
+        <span id="ptSubF88" class="pt-sub">名單 -- 筆 · 未啟動</span>
+      </span>
+      <span id="ptDotF88" class="dot"></span>
+    </button>
+    <button class="plat-tab" data-tab="dodohome" onclick="setTab('dodohome')">
+      <span class="pt-mark"></span>
+      <span class="pt-text">
+        <span class="pt-name">嘟嘟房停車場</span>
+        <span id="ptSubDdh" class="pt-sub">名單 -- 筆 · 未啟動</span>
+      </span>
+      <span id="ptDotDdh" class="dot"></span>
+    </button>
+  </nav>
+
+  <div class="workspace">
+    <!-- Left Sidebar: Plate Live Matrix -->
+    <aside id="plateDrawer" class="sidebar">
+      <div class="side-head">
+        <div class="side-title-row" style="flex-wrap:wrap;gap:2px 8px">
+          <span id="drawerTitle" class="side-title" style="white-space:nowrap">本輪清單</span>
+          <span id="drawerCounts" class="side-counts">尚未啟動</span>
+        </div>
+        <div class="search-wrap">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input id="plateSearch" class="search-input" placeholder="搜尋車牌號碼..." oninput="applyPlateFilter()" />
+        </div>
+        <div id="filterTabs" class="seg-tabs">
+          <button class="seg-btn active" onclick="setPlateFilter('all', this)">全部</button>
+          <button class="seg-btn" onclick="setPlateFilter('hit', this)">命中</button>
+          <button class="seg-btn" onclick="setPlateFilter('clean', this)">安全</button>
+          <button class="seg-btn" onclick="setPlateFilter('pending', this)">待查</button>
+        </div>
+      </div>
+      <div id="plateList" class="plate-grid">
+        <div class="empty-plates">按上方「啟動」後<br/>即時顯示黑名單比對進度</div>
+      </div>
+    </aside>
+
+    <!-- Right Main Dashboard -->
+    <main class="main-pane">
+      <!-- 操作列：這個分頁的啟動按鈕、名單管理、專屬設定 -->
+      <section class="action-bar">
+        <button id="btnUt" class="btn btn-primary only-ut" onclick="toggleScan('utaggo')" title="啟動或停止 uTagGo 查詢">
+          <span>啟動 uTagGo</span>
+        </button>
+        <button id="btnPb" class="btn btn-primary only-pb" onclick="toggleScan('parkboss')" title="啟動或停止路邊停車查詢。有兩台電腦時只要開一台，不然會重複通知">
+          <span>啟動 路邊停車</span>
+        </button>
+        <button id="btnF88" class="btn btn-f88 only-f88" onclick="toggleScan('fortune88')" title="啟動或停止台灣聯通停車場查詢（不需代理 IP）">
+          <span>啟動 台灣聯通</span>
+        </button>
+        <button id="btnDdh" class="btn btn-f88 only-ddh" onclick="toggleScan('dodohome')" title="啟動或停止嘟嘟房停車場查詢（不需代理 IP）" style="background:linear-gradient(180deg,#fbbf24 0%,#f59e0b 55%,#d97706 100%)">
+          <span>啟動 嘟嘟房</span>
+        </button>
+
+        <button class="btn btn-secondary btn-list" onclick="openPlates()" title="匯入／匯出這個平台的車牌名單（只影響這一頁）">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M4 17v3h16v-3"></path></svg>
+          <span>名單管理 <b id="abListCount">--</b> 筆</span>
+        </button>
+
+        <span class="ab-desc only-ut">每 <b>30 分鐘</b>一輪，每輪最多抽 <b>2,000 筆</b>查 uTagGo 停車場（需要代理 IP）。新匯入的車牌優先查。</span>
+        <span class="ab-desc only-pb">每天 <b>17:00、00:00</b> 資料更新後查一遍，找<b>北部 7 縣市當日</b>的路邊停車單。</span>
+        <span class="ab-desc only-f88">每 <b>30 分鐘</b>一輪，查名單上的車是否停在台灣聯通 <b>396 個停車場</b>（不需代理 IP，名單上限 <b>40 筆</b>）。</span>
+        <span class="ab-desc only-ddh">每 <b>30 分鐘</b>一輪，查名單上的車是否停在嘟嘟房停車場（不需代理 IP，名單上限 <b>40 筆</b>）。</span>
+
+        <!-- uTagGo 專屬：機台、配對碼、並行數 -->
+        <div class="tb-group only-ut">
+          <div class="slot-switch" title="按下啟動 uTagGo 後自動判斷：沒有別台在跑就當 A 機；A 機已經有別台在跑就自動當 B 機，車牌與 IP 各分一半">
+            <span id="slotTag" class="slot-btn">機台：自動</span>
+            <button id="btnPair" class="slot-btn" onclick="setPairCode()" title="兩台電腦輸入同一組配對碼，才會自動分工">配對碼：未設定</button>
+          </div>
+          <div class="thread-box" title="同時開啟的 IP 通道數（老電腦/Win7 建議 4~6 開最省記憶體）">
+            <span class="lbl">並行</span>
+            <button id="btnMinus" class="step-btn" onclick="stepUsers(-1)">−</button>
+            <input id="usersSlider" type="range" min="1" max="20" value="8" oninput="onUsersChange()" />
+            <button id="btnPlus" class="step-btn" onclick="stepUsers(1)">+</button>
+            <span id="usersVal" class="thread-val">8 開</span>
+          </div>
+        </div>
+
+        <button id="btnHandover" class="btn btn-secondary not-f88" onclick="toggleStopAfterCycle()" style="display:none" title="uTagGo 和路邊停車跑完目前這一輪就自動收工停機，方便換另一台電腦接手">
+          <span>本輪後停</span>
+        </button>
+      </section>
+
+      <!-- Row 1: 這個分頁的速度表 + 統計卡 -->
+      <section class="top-telemetry">
+        <!-- uTagGo 速度表 -->
+        <div class="gauge-card g-ut only-ut">
+          <div class="gauge-hdr">
+            <span class="g-title"><i class="g-mark"></i>uTagGo 速度表</span>
+            <span class="g-peak" id="utList" title="名單超過 2,000 筆時，每輪抽 2,000 筆查，新匯入的先查"></span>
+            <span class="g-peak">峰值 <b id="utPeak">0.00</b> /s</span>
+          </div>
+          <svg id="gaugeUT" class="gauge-svg" viewBox="0 0 300 260"></svg>
+          <div class="gauge-foot">
+            <div><span>已完成</span><strong><span id="tDone">0</span> <small>/ <span id="tTotal">--</span></small></strong></div>
+            <div><span>預估剩餘</span><strong id="tEta">--</strong></div>
+            <div><span>啟動耗時</span><strong id="tStartup">--</strong></div>
+          </div>
+        </div>
+
+        <!-- 路邊停車（ParkBoss）速度表 -->
+        <div class="gauge-card g-pb only-pb">
+          <div class="gauge-hdr">
+            <span class="g-title"><i class="g-mark"></i>路邊停車速度表</span>
+            <span class="g-peak" id="pbList" title="每次資料更新最多查 5,000 筆，名單更多時下次更新接著查"></span>
+            <span class="g-peak">峰值 <b id="pbPeak">0.00</b> /s</span>
+          </div>
+          <svg id="gaugePB" class="gauge-svg" viewBox="0 0 300 260"></svg>
+          <div class="gauge-foot">
+            <div><span>已完成</span><strong><span id="pbDone">0</span> <small>/ <span id="pbTotal">--</span></small></strong></div>
+            <div><span id="pbEtaLbl">預估剩餘</span><strong id="pbEta" title="路邊停車資料每天 17:00、00:00 刷新，刷新後才會重新查">--</strong></div>
+            <div><span title="這次刷新新出現的停車單（已通知過的不重算）">新停車單命中</span><strong id="pbFound">0</strong></div>
+          </div>
+        </div>
+
+        <!-- 台灣聯通速度表 -->
+        <div class="gauge-card g-f88 only-f88">
+          <div class="gauge-hdr">
+            <span class="g-title"><i class="g-mark"></i>台灣聯通速度表</span>
+            <span class="g-peak">峰值 <b id="f88Peak">0.00</b> /s</span>
+          </div>
+          <svg id="gaugeF88" class="gauge-svg" viewBox="0 0 300 260"></svg>
+          <div class="gauge-foot">
+            <div><span>已完成</span><strong><span id="f88Done">0</span> <small>/ <span id="f88Total">--</span></small></strong></div>
+            <div><span>預估剩餘</span><strong id="f88Eta">--</strong></div>
+            <div><span>第幾輪</span><strong id="f88Cycle">--</strong></div>
+          </div>
+        </div>
+
+        <!-- 嘟嘟房速度表 -->
+        <div class="gauge-card only-ddh" style="--g-color:#f59e0b">
+          <div class="gauge-hdr">
+            <span class="g-title"><i class="g-mark"></i>嘟嘟房速度表</span>
+            <span class="g-peak">峰值 <b id="ddhPeak">0.00</b> /s</span>
+          </div>
+          <svg id="gaugeDDH" class="gauge-svg" viewBox="0 0 300 260"></svg>
+          <div class="gauge-foot">
+            <div><span>已完成</span><strong><span id="ddhDone">0</span> <small>/ <span id="ddhTotal">--</span></small></strong></div>
+            <div><span>預估剩餘</span><strong id="ddhEta">--</strong></div>
+            <div><span>第幾輪</span><strong id="ddhCycle">--</strong></div>
+          </div>
+        </div>
+
+        <!-- uTagGo 統計卡 -->
+        <div class="kpi-quad only-ut">
+          <div id="hitCard" class="kpi-card">
+            <div class="kpi-lbl"><span>本輪黑名單命中</span><span style="color:var(--danger)">●</span></div>
+            <div id="tFound" class="kpi-val" style="color:var(--danger)">0</div>
+            <div class="kpi-sub">即時推播 Discord</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢良率</span><span style="color:var(--success)">●</span></div>
+            <div id="tSuccessRate" class="kpi-val">100%</div>
+            <div id="tErrBlk" class="kpi-sub">失敗 0 · 限流 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>本輪代理流量</span><span style="color:var(--accent)">●</span></div>
+            <div id="trafficVal" class="kpi-val">0 KB</div>
+            <div id="trafficSub" class="kpi-sub">月推算 0.0 GB</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>歷史累計查詢</span><span>●</span></div>
+            <div id="histQueries" class="kpi-val">0</div>
+            <div id="histSub" class="kpi-sub">累計查獲 0 台</div>
+          </div>
+        </div>
+
+        <!-- 路邊停車統計卡 -->
+        <div class="kpi-quad only-pb">
+          <div id="pbHitCard" class="kpi-card">
+            <div class="kpi-lbl"><span>新停車單命中</span><span style="color:var(--danger)">●</span></div>
+            <div id="pbKpiFound" class="kpi-val" style="color:var(--danger)">0</div>
+            <div class="kpi-sub">命中即時推播 Discord（已通知的不重算）</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢良率</span><span style="color:var(--success)">●</span></div>
+            <div id="pbKpiRate" class="kpi-val">100%</div>
+            <div id="pbKpiErr" class="kpi-sub">失敗 0 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>路邊名單</span><span style="color:#19d3ff">●</span></div>
+            <div id="pbKpiList" class="kpi-val">0</div>
+            <div class="kpi-sub">每次資料更新最多查 5,000 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢範圍</span><span>●</span></div>
+            <div class="kpi-val" style="font-size:19px">北部 7 縣市</div>
+            <div class="kpi-sub">台北、新北、基隆、桃園、新竹、宜蘭 · 當日</div>
+          </div>
+        </div>
+
+        <!-- 台灣聯通統計卡 -->
+        <div class="kpi-quad only-f88">
+          <div id="f88HitCard" class="kpi-card">
+            <div class="kpi-lbl"><span>本輪在場命中</span><span style="color:var(--danger)">●</span></div>
+            <div id="f88Found" class="kpi-val" style="color:var(--danger)">0</div>
+            <div class="kpi-sub">命中即時推播 Discord</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢良率</span><span style="color:var(--success)">●</span></div>
+            <div id="f88Rate" class="kpi-val">100%</div>
+            <div id="f88Errors" class="kpi-sub">失敗 0 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>台灣聯通名單</span><span style="color:#3b82f6">●</span></div>
+            <div id="f88KpiList" class="kpi-val">0</div>
+            <div class="kpi-sub">獨立名單，上限 40 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢範圍</span><span>●</span></div>
+            <div class="kpi-val" style="font-size:19px">396 個停車場</div>
+            <div class="kpi-sub">台灣聯通全台場站 · 每 30 分鐘一輪</div>
+          </div>
+        </div>
+
+        <!-- 嘟嘟房統計卡 -->
+        <div class="kpi-quad only-ddh">
+          <div id="ddhHitCard" class="kpi-card">
+            <div class="kpi-lbl"><span>本輪在場命中</span><span style="color:var(--danger)">●</span></div>
+            <div id="ddhFound" class="kpi-val" style="color:var(--danger)">0</div>
+            <div class="kpi-sub">命中即時推播 Discord</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢良率</span><span style="color:var(--success)">●</span></div>
+            <div id="ddhRate" class="kpi-val">100%</div>
+            <div id="ddhErrors" class="kpi-sub">失敗 0 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>嘟嘟房名單</span><span style="color:#f59e0b">●</span></div>
+            <div id="ddhKpiList" class="kpi-val">0</div>
+            <div class="kpi-sub">獨立名單，上限 40 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢範圍</span><span>●</span></div>
+            <div class="kpi-val" style="font-size:19px">嘟嘟房停車場</div>
+            <div class="kpi-sub">嘟嘟房旗下場站 · 每 30 分鐘一輪</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 2: Task Manager Multi-Core IP Monitor + Fault Log（只有 uTagGo 用得到） -->
+      <section class="core-panel only-ut">
+        <div class="core-hdr">
+          <div class="core-title">
+            <svg class="ico" style="color:var(--accent)" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
+            <span>多核心 IP 節點即時監控</span>
+            <span id="coreSummary" class="badge-mini">待命中</span>
+            <span id="hostBadge" class="host-badge"></span>
+          </div>
+          <div class="core-controls">
+            <button id="btnExpandCores" class="expand-btn" onclick="toggleCoresExpanded()" title="展開後，下方執行紀錄會收起來，每顆核心改成像工作管理員一樣的速度圖">
+              <svg class="ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              <span id="expandTxt">展開核心圖表</span>
+            </button>
+            <span id="ramTxt" class="ram-pill">記憶體佔用：-- MB</span>
+            <button class="mini-btn" onclick="trimRamNow()" title="立即將所有背景 Chrome 閒置實體記憶體壓縮釋放回系統">立即釋放記憶體</button>
+            <button id="btnLowRam" class="mini-btn" onclick="toggleLowRamIdle()" title="開啟後，每輪查完等待下一輪的 20 分鐘期間自動關閉背景瀏覽器（待機 0 MB，老電腦/Win7 強烈推薦）">省記憶體待機：關</button>
+          </div>
+        </div>
+
+        <!-- Wave Charts: A/B Machine QPS -->
+        <div class="wave-row">
+          <div class="wave-card">
+            <div class="wave-label">
+              <span class="wl-name"><span class="wl-dot" style="background:#0EA5E9"></span>A 機</span>
+              <span id="waveQpsA" class="wl-qps">0 /s</span>
+            </div>
+            <canvas id="waveA" class="wave-canvas" width="400" height="48"></canvas>
+          </div>
+          <div class="wave-card">
+            <div class="wave-label">
+              <span class="wl-name"><span class="wl-dot" style="background:#A855F7"></span>B 機</span>
+              <span id="waveQpsB" class="wl-qps">0 /s</span>
+            </div>
+            <canvas id="waveB" class="wave-canvas" width="400" height="48"></canvas>
+          </div>
+        </div>
+
+        <!-- 工作管理員式說明列（展開時才出現） -->
+        <div class="chart-legend">
+          <span>每顆核心過去 60 秒的查詢速度（筆 / 秒）</span>
+          <span>圖表上限 <b id="chartMax">1.0 /s</b></span>
+        </div>
+
+        <!-- Logical Core Tiles -->
+        <div id="coresGrid" class="cores-grid">
+          <div class="core-empty">啟動 uTagGo 後，此處會以「工作管理員多核心」畫面即時顯示每顆代理 IP 的連線健康度、查詢車牌與記憶體；若某顆 IP 斷線或被鎖將立即變為紅色警示。</div>
+        </div>
+
+        <!-- Dedicated Fault Diagnostics Log Underneath -->
+        <div id="faultBox" class="fault-box">
+          <div class="fault-ok">故障診斷紀錄：目前所有 IP 線路正常，無異常或斷線事件。</div>
+        </div>
+      </section>
+
+      <!-- Row 3: Live Execution Log -->
+      <section class="log-card">
+        <div class="log-head">
+          <div class="log-title">
+            <svg class="ico" style="color:var(--text-secondary)" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            <span>即時執行紀錄</span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="lfAll" class="mini-btn on" onclick="setLogFilter('all')">全部訊息</button>
+            <button id="lfImportant" class="mini-btn" onclick="setLogFilter('important')">僅看命中與異常</button>
+            <button class="mini-btn" onclick="clearLogs()">清空畫面</button>
+          </div>
+        </div>
+        <div id="logBody" class="log-stream">
+          <div id="logPlaceholder" class="log-empty">系統已就緒。先選上方的平台分頁，再按該頁的「啟動」按鈕。每個分頁只顯示自己的紀錄。</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Plates Import / Export Modal -->
+  <div id="platesModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('platesModal')">
+    <div class="modal-box" style="max-width:560px">
+      <div class="modal-hdr">
+        <h2 id="platesTitle">名單管理</h2>
+        <button class="btn btn-secondary" style="height:30px" onclick="closeModal('platesModal')">關閉</button>
+      </div>
+      <div class="modal-content">
+        <div id="platesInfo" style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;line-height:1.6"></div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin-bottom:12px;font-size:12.5px">
+          <span style="color:var(--text-secondary)">怎麼放</span>
+          <div style="display:flex;flex-wrap:wrap;gap:6px 14px">
+            <label><input type="radio" name="impMode" value="add" checked /> 加入（舊的保留，重複的跳過）</label>
+            <label><input type="radio" name="impMode" value="replace" /> 取代（舊的整份換掉）</label>
+          </div>
+        </div>
+        <textarea id="plateImportText" rows="6" placeholder="例如：&#10;ABC-1234&#10;BCD-5678"
+          style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-primary);font-size:13px;font-family:inherit;resize:vertical"></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
+          <input id="plateImportFile" type="file" accept=".xls,.xlsx,.csv,.txt,.dbf" style="display:none" onchange="importPlateFile(this)" />
+          <button class="btn btn-primary" style="height:32px;padding:0 14px;font-size:12px" onclick="importPlateText()">匯入貼上的車牌</button>
+          <button class="btn btn-secondary" style="height:32px;padding:0 14px;font-size:12px" onclick="document.getElementById('plateImportFile').click()">選擇檔案匯入</button>
+          <span style="flex:1"></span>
+          <button class="btn btn-secondary" style="height:32px;padding:0 14px;font-size:12px" onclick="exportPlates()">匯出這份名單 (CSV)</button>
+        </div>
+        <!-- 從其他平台複製名單 -->
+        <div id="copyFromSection" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border)">
+          <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--text-secondary)">從其他平台的名單複製車牌過來：</div>
+          <div id="copyFromBtns" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+        <div id="plateImportMsg" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.6"></div>
+        <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px">
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-secondary)">
+            <span id="impLists" style="line-height:1.7"></span>
+            <span style="flex:1"></span>
+            <button id="btnUndoLists" class="btn btn-secondary" style="height:28px;padding:0 10px;font-size:11.5px" onclick="undoLists()" title="退回最近一次名單變動之前（任何平台的最近一次）">復原上一步</button>
+            <button id="btnResetList" class="btn btn-secondary" style="height:28px;padding:0 10px;font-size:11.5px" onclick="resetLists()">回到原始名單</button>
+          </div>
+          <div id="impRecent" style="margin-top:8px;max-height:180px;overflow-y:auto;font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quota Modal -->
+  <div id="quotaModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('quotaModal')">
+    <div class="modal-box" style="max-width:480px">
+      <div class="modal-hdr">
+        <h2>代理流量配額</h2>
+        <button class="btn btn-secondary" style="height:30px" onclick="closeModal('quotaModal')">關閉</button>
+      </div>
+      <div class="modal-content">
+        <!-- 配額進度環 -->
+        <div style="display:flex;align-items:center;gap:20px;margin-bottom:18px">
+          <div style="position:relative;width:110px;height:110px;flex-shrink:0">
+            <svg viewBox="0 0 36 36" style="width:110px;height:110px;transform:rotate(-90deg)">
+              <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--border)" stroke-width="3"></circle>
+              <circle id="quotaRing" cx="18" cy="18" r="15.5" fill="none" stroke="var(--success)" stroke-width="3"
+                stroke-dasharray="97.4" stroke-dashoffset="97.4" stroke-linecap="round"
+                style="transition:stroke-dashoffset .6s ease,stroke .3s"></circle>
+            </svg>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+              <span id="quotaPct" style="font-size:22px;font-weight:800;color:var(--text-primary)">--%</span>
+              <span style="font-size:10px;color:var(--text-muted)">已使用</span>
+            </div>
+          </div>
+          <div style="flex:1">
+            <div style="margin-bottom:8px">
+              <span style="font-size:11px;color:var(--text-muted)">剩餘</span>
+              <div id="quotaRemaining" style="font-size:28px;font-weight:800;color:var(--success);line-height:1.1">-- GB</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:11.5px">
+              <span style="color:var(--text-muted)">配額</span>
+              <span id="quotaTotal" style="color:var(--text-secondary)">-- GB</span>
+              <span style="color:var(--text-muted)">已用</span>
+              <span id="quotaUsed" style="color:var(--text-secondary)">-- GB</span>
+              <span style="color:var(--text-muted)">日均</span>
+              <span id="quotaDaily" style="color:var(--text-secondary)">-- MB/天</span>
+              <span style="color:var(--text-muted)">預估剩餘</span>
+              <span id="quotaDaysLeft" style="color:var(--text-secondary)">-- 天</span>
+              <span style="color:var(--text-muted)">計費起算</span>
+              <span id="quotaCycleStart" style="color:var(--text-secondary)">--</span>
+            </div>
+          </div>
+        </div>
+        <div id="quotaNotConfigured" style="display:none;padding:12px;border-radius:8px;background:var(--warn-soft,rgba(234,179,8,0.1));border:1px solid rgba(234,179,8,0.3);font-size:12px;color:var(--text-secondary);margin-bottom:12px">
+          尚未設定每月流量配額。請在下方填入你的代理供應商每月提供的 GB 額度。
+        </div>
+        <!-- 設定表單 -->
+        <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:end">
+          <label style="font-size:11px;color:var(--text-muted)">
+            每月配額 (GB)
+            <input id="quotaInput" type="number" min="0" step="0.5" value="0"
+              style="display:block;width:90px;margin-top:3px;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-primary);font-size:13px" />
+          </label>
+          <label style="font-size:11px;color:var(--text-muted)">
+            每月重置日
+            <input id="quotaResetDay" type="number" min="1" max="28" value="1"
+              style="display:block;width:60px;margin-top:3px;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-primary);font-size:13px" />
+          </label>
+          <button class="btn btn-primary" style="height:32px;padding:0 14px;font-size:12px" onclick="saveQuota()">儲存</button>
+          <button class="btn btn-secondary" style="height:32px;padding:0 14px;font-size:12px" onclick="resetQuotaCycle()">手動重置週期</button>
+        </div>
+        <div style="margin-top:10px;font-size:10.5px;color:var(--text-muted)">
+          累計歷史流量 <span id="quotaAllTime" style="color:var(--text-secondary)">--</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stability Report Modal -->
+  <div id="repModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('repModal')">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h2>各平台歷史穩定度報表</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary" style="height:30px" onclick="openCsv()">開啟 CSV 檔案</button>
+          <button class="btn btn-secondary" style="height:30px" onclick="closeModal('repModal')">關閉</button>
+        </div>
+      </div>
+      <div class="modal-content">
+        <div class="rep-grid">
+          <div class="rep-summary">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="color:var(--accent)">uTagGo 停車場巡檢</strong>
+              <span id="utRate" class="rep-rate" style="color:var(--accent)">--</span>
+            </div>
+            <div id="utMeta" style="font-size:11.5px;color:var(--text-secondary);margin-top:5px">尚無歷史紀錄</div>
+          </div>
+          <div class="rep-summary">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="color:var(--success)">ParkBoss 北部路邊停車</strong>
+              <span id="pbRate" class="rep-rate" style="color:var(--success)">--</span>
+            </div>
+            <div id="pbMeta" style="font-size:11.5px;color:var(--text-secondary);margin-top:5px">尚無歷史紀錄</div>
+          </div>
+          <div class="rep-summary">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="color:#3b82f6">台灣聯通停車場</strong>
+              <span id="f88RepRate" class="rep-rate" style="color:#3b82f6">--</span>
+            </div>
+            <div id="f88RepMeta" style="font-size:11.5px;color:var(--text-secondary);margin-top:5px">尚無歷史紀錄</div>
+          </div>
+          <div class="rep-summary">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="color:#f59e0b">嘟嘟房停車場</strong>
+              <span id="ddhRepRate" class="rep-rate" style="color:#f59e0b">--</span>
+            </div>
+            <div id="ddhRepMeta" style="font-size:11.5px;color:var(--text-secondary);margin-top:5px">尚無歷史紀錄</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>時間</th><th>平台</th><th>輪次</th><th>總筆數</th><th>成功率</th>
+                <th>失敗</th><th>限流</th><th>存活線程</th><th>命中</th><th>耗時(分)</th><th>速率</th>
+              </tr>
+            </thead>
+            <tbody id="repBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+let usersCount = 8;
+let machineSlot = "A";
+let slotDetected = false;
+let syncOffReason = "";
+let pairSet = false;
+let lowRamIdle = false;
+let stopAfterCycle = false;
+let listCounts = { utaggo: 0, parkboss: 0, fortune88: 0, dodohome: 0 };
+let logSeq = 0;
+let plateVer = 0;
+let plateFilter = "all";
+let logFilter = "all";
+let plateNodes = new Map();
+let plateStates = new Map();
+let isScanActive = false;
+let isWaitingLoop = false;
+let isPbActive = false;
+let isPbWaiting = false;
+let isF88Active = false;
+let isDdhActive = false;
+const TABS = ["utaggo", "parkboss", "fortune88", "dodohome"];
+// 目前在哪個平台分頁；左側車牌清單、執行紀錄、名單管理都跟著它
+let currentTab = TABS.includes(localStorage.getItem("pkm_tab")) ? localStorage.getItem("pkm_tab") : "utaggo";
+let plateView = currentTab;
+let initSavedQueries = 0, initSavedFound = 0, initSavedBytes = 0;
+
+// ── 跑車速度表 ──
+// 上方大圓弧 = 速度（筆/秒，0~8，最後一格是紅區）
+// 下方獨立小圓弧 = 本輪進度燈條，中間顯示「剩餘幾筆」
+const G = { cx: 150, cy: 128, r: 110, a0: 210, sweep: 240, max: 8, red: 7, subA0: 234, subA1: 306, segs: 24 };
+const SVGNS = "http://www.w3.org/2000/svg";
+const G_FONT = "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif";
+
+function gPolar(r, a) {
+  const t = a * Math.PI / 180;
+  return [G.cx + r * Math.cos(t), G.cy - r * Math.sin(t)];
+}
+function gArc(r, a0, a1) {
+  const [x0, y0] = gPolar(r, a0), [x1, y1] = gPolar(r, a1);
+  const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
+  const sweep = a1 < a0 ? 1 : 0;
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function gEl(parent, tag, attrs, text) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text != null) el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+const vToAngle = v => G.a0 - (Math.max(0, Math.min(v, G.max)) / G.max) * G.sweep;
+
+function buildSpeedGauge(svgId, key, label, c0, c1) {
+  const svg = document.getElementById(svgId);
+  const defs = gEl(svg, "defs", {});
+  const face = gEl(defs, "radialGradient", { id: `${key}Face`, cx: "50%", cy: "45%", r: "55%" });
+  gEl(face, "stop", { offset: "0%", "stop-color": "#1b1c22" });
+  gEl(face, "stop", { offset: "78%", "stop-color": "#0c0d10" });
+  gEl(face, "stop", { offset: "100%", "stop-color": "#050506" });
+  const bezel = gEl(defs, "linearGradient", { id: `${key}Bezel`, x1: "0", y1: "0", x2: "0", y2: "1" });
+  gEl(bezel, "stop", { offset: "0%", "stop-color": "#4a4b53" });
+  gEl(bezel, "stop", { offset: "50%", "stop-color": "#1c1d22" });
+  gEl(bezel, "stop", { offset: "100%", "stop-color": "#2c2d33" });
+  const grad = gEl(defs, "linearGradient", { id: `${key}Grad`, x1: "0", y1: "1", x2: "1", y2: "0" });
+  gEl(grad, "stop", { offset: "0%", "stop-color": c0 });
+  gEl(grad, "stop", { offset: "100%", "stop-color": c1 });
+  const glow = gEl(defs, "filter", { id: `${key}Glow`, x: "-30%", y: "-30%", width: "160%", height: "160%" });
+  gEl(glow, "feGaussianBlur", { stdDeviation: "2.6", result: "b" });
+  const mg = gEl(glow, "feMerge", {});
+  gEl(mg, "feMergeNode", { in: "b" });
+  gEl(mg, "feMergeNode", { in: "SourceGraphic" });
+
+  // 錶面 + 金屬外框
+  gEl(svg, "circle", { cx: G.cx, cy: G.cy, r: 127, fill: `url(#${key}Face)`, stroke: `url(#${key}Bezel)`, "stroke-width": 2.5 });
+  gEl(svg, "circle", { cx: G.cx, cy: G.cy, r: 121, fill: "none", stroke: "rgba(255,255,255,0.05)", "stroke-width": 1 });
+  gEl(svg, "circle", { cx: G.cx, cy: G.cy, r: 60, fill: "none", stroke: "rgba(255,255,255,0.045)", "stroke-width": 1 });
+
+  // 速度弧：底軌 + 數值弧
+  const aEnd = G.a0 - G.sweep;
+  gEl(svg, "path", { d: gArc(G.r, G.a0, aEnd), fill: "none", stroke: "rgba(255,255,255,0.07)", "stroke-width": 9, "stroke-linecap": "butt" });
+  const valArc = gEl(svg, "path", {
+    d: gArc(G.r, G.a0, aEnd), fill: "none", stroke: `url(#${key}Grad)`, "stroke-width": 9,
+    "stroke-linecap": "butt", pathLength: 1000, "stroke-dasharray": 1000, "stroke-dashoffset": 1000, filter: `url(#${key}Glow)`,
+  });
+
+  // 紅區
+  gEl(svg, "path", { d: gArc(101, vToAngle(G.red), aEnd), fill: "none", stroke: "#ff1e3c", "stroke-width": 5, opacity: 0.85 });
+
+  // 刻度：每 0.2 一小格、每 1 一大格
+  const ticks = gEl(svg, "g", {});
+  const steps = G.max * 5;
+  for (let i = 0; i <= steps; i++) {
+    const v = i / 5;
+    const a = vToAngle(v);
+    const major = i % 5 === 0;
+    const inRed = v >= G.red;
+    const [x1, y1] = gPolar(major ? 86 : 93, a);
+    const [x2, y2] = gPolar(99, a);
+    gEl(ticks, "line", {
+      x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1),
+      stroke: inRed ? "#ff3048" : (major ? "#e9e9ee" : "rgba(255,255,255,0.32)"),
+      "stroke-width": major ? 2.6 : 1.1,
+    });
+    if (major) {
+      const [tx, ty] = gPolar(73, a);
+      gEl(ticks, "text", {
+        x: tx.toFixed(1), y: (ty + 5).toFixed(1), "text-anchor": "middle",
+        fill: inRed ? "#ff3048" : "#d4d4d8", "font-size": 14, "font-weight": 700,
+        "font-style": "italic", "font-family": G_FONT,
+      }, String(v));
+    }
+  }
+
+  // 指針（只畫外圈一段，中間留給數字）
+  const needle = gEl(svg, "g", { transform: `rotate(-120 ${G.cx} ${G.cy})`, filter: `url(#${key}Glow)` });
+  gEl(needle, "polygon", {
+    points: `${G.cx - 3.2},${G.cy - 56} ${G.cx - 0.9},${G.cy - 117} ${G.cx + 0.9},${G.cy - 117} ${G.cx + 3.2},${G.cy - 56}`,
+    fill: c1,
+  });
+
+  // 中央讀數
+  gEl(svg, "text", {
+    x: G.cx, y: 86, "text-anchor": "middle", fill: c1, "font-size": 10, "font-weight": 700,
+    "letter-spacing": 3, "font-family": G_FONT,
+  }, label);
+  const valTxt = gEl(svg, "text", {
+    x: G.cx, y: 141, "text-anchor": "middle", fill: "#ffffff", "font-size": 46, "font-weight": 700,
+    "font-style": "italic", "font-family": G_FONT,
+  }, "0.00");
+  gEl(svg, "text", {
+    x: G.cx, y: 160, "text-anchor": "middle", fill: "#8a8a94", "font-size": 9.5, "font-weight": 600,
+    "letter-spacing": 1.5, "font-family": G_FONT,
+  }, "筆 / 秒 · PLATES/S");
+
+  // 下方獨立進度燈條
+  const segGap = 0.9;
+  const segSpan = (G.subA1 - G.subA0) / G.segs;
+  const segs = [];
+  for (let i = 0; i < G.segs; i++) {
+    // 從左往右亮：左端是 234°，往右角度變大
+    const a0 = G.subA0 + i * segSpan + segGap;
+    const a1 = G.subA0 + (i + 1) * segSpan - segGap;
+    segs.push(gEl(svg, "path", { d: gArc(G.r, a0, a1), fill: "none", stroke: "rgba(255,255,255,0.09)", "stroke-width": 9 }));
+  }
+  const [lx, ly] = gPolar(G.r, G.subA0);
+  const [rx, ry] = gPolar(G.r, G.subA1);
+  gEl(svg, "text", { x: (lx - 9).toFixed(1), y: (ly + 4).toFixed(1), "text-anchor": "end", fill: "#6b6b76", "font-size": 9, "font-weight": 700, "font-family": G_FONT }, "0");
+  gEl(svg, "text", { x: (rx + 9).toFixed(1), y: (ry + 4).toFixed(1), "text-anchor": "start", fill: "#6b6b76", "font-size": 9, "font-weight": 700, "font-family": G_FONT }, "100%");
+
+  const remTxt = gEl(svg, "text", { x: G.cx, y: 199, "text-anchor": "middle", "font-family": G_FONT });
+  gEl(remTxt, "tspan", { fill: "#8a8a94", "font-size": 10.5, "font-weight": 600 }, "剩餘 ");
+  const remNum = gEl(remTxt, "tspan", { fill: "#ffffff", "font-size": 19, "font-weight": 700, "font-style": "italic" }, "--");
+  gEl(remTxt, "tspan", { fill: "#8a8a94", "font-size": 10.5, "font-weight": 600 }, " 筆");
+  const pctTxt = gEl(svg, "text", {
+    x: G.cx, y: 219, "text-anchor": "middle", fill: c1, "font-size": 11, "font-weight": 700,
+    "font-style": "italic", "letter-spacing": 0.5, "font-family": G_FONT,
+  }, "0.0%");
+
+  return {
+    valArc, needle, valTxt, segs, remNum, pctTxt, color: c1,
+    qT: 0, qD: -1, pT: 0, pD: -1, lit: -1, peak: 0,
+  };
+}
+
+const gauges = {
+  ut: buildSpeedGauge("gaugeUT", "ut", "UTAGGO", "#ff7a1a", "#ff1e3c"),
+  pb: buildSpeedGauge("gaugePB", "pb", "PARKBOSS", "#2563ff", "#19d3ff"),
+  f88: buildSpeedGauge("gaugeF88", "f88", "TAIWAN PARKING", "#1d4ed8", "#60a5fa"),
+  ddh: buildSpeedGauge("gaugeDDH", "ddh", "DODOHOME", "#d97706", "#fbbf24"),
+};
+
+function drawGauge(g) {
+  const f = Math.max(0, Math.min(g.qD / G.max, 1));
+  g.valArc.setAttribute("stroke-dashoffset", (1000 * (1 - f)).toFixed(1));
+  g.needle.setAttribute("transform", `rotate(${(-120 + f * 240).toFixed(2)} ${G.cx} ${G.cy})`);
+  g.valTxt.textContent = Math.max(0, g.qD).toFixed(2);
+  g.pctTxt.textContent = `${Math.max(0, g.pD).toFixed(1)}%`;
+  const lit = Math.round(Math.max(0, Math.min(g.pD, 100)) / 100 * G.segs);
+  if (lit !== g.lit) {
+    g.lit = lit;
+    g.segs.forEach((s, i) => {
+      s.setAttribute("stroke", i < lit ? g.color : "rgba(255,255,255,0.09)");
+      s.setAttribute("opacity", i < lit ? (0.55 + 0.45 * (i + 1) / G.segs).toFixed(2) : "1");
+    });
+  }
+}
+
+function setGauge(g, qps, pct, done, total) {
+  g.qT = Math.max(0, qps || 0);
+  g.pT = Math.max(0, Math.min(pct || 0, 100));
+  g.remNum.textContent = total > 0 ? Math.max(0, total - done).toLocaleString() : "--";
+}
+
+// 主題切換
+(function initTheme() {
+  applyTheme(localStorage.getItem("pkm_theme") || "dark");
+})();
+
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("pkm_theme", t);
+  const ico = document.getElementById("themeIcon");
+  if (!ico) return;
+  ico.innerHTML = t === "dark"
+    ? '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>'
+    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  applyTheme(cur === "dark" ? "light" : "dark");
+  drawAllCoreCharts();
+}
+
+function toggleDrawer() {
+  document.getElementById("plateDrawer").classList.toggle("collapsed");
+}
+
+// 60 FPS 雙圓形儀錶板平滑指針動畫（靜止或背景隱藏時 0% CPU）
+function animLoop() {
+  if (!document.hidden) {
+    for (const g of Object.values(gauges)) {
+      if (g.qD === g.qT && g.pD === g.pT) continue;
+      if (g.qD < 0) { g.qD = g.qT; g.pD = g.pT; }
+      g.qD += (g.qT - g.qD) * 0.15;
+      g.pD += (g.pT - g.pD) * 0.15;
+      if (Math.abs(g.qT - g.qD) < 0.002) g.qD = g.qT;
+      if (Math.abs(g.pT - g.pD) < 0.02) g.pD = g.pT;
+      drawGauge(g);
+    }
+  }
+  requestAnimationFrame(animLoop);
+}
+requestAnimationFrame(animLoop);
+
+function onUsersChange() {
+  usersCount = parseInt(document.getElementById("usersSlider").value, 10);
+  document.getElementById("usersVal").textContent = `${usersCount} 開`;
+}
+
+function stepUsers(delta) {
+  const slider = document.getElementById("usersSlider");
+  if (slider.disabled) return;
+  slider.value = Math.max(1, Math.min(20, parseInt(slider.value, 10) + delta));
+  onUsersChange();
+}
+
+function renderMachineUI() {
+  const tag = document.getElementById("slotTag");
+  const known = isScanActive && slotDetected;
+  const off = isScanActive && !slotDetected && syncOffReason;
+  tag.textContent = known ? `${machineSlot} 號機 · 自動` : (off ? "單機模式（無法分工）" : (isScanActive ? "判斷機台中..." : "機台：自動"));
+  tag.title = off ? syncOffReason : "";
+  tag.classList.toggle("active", known);
+  const pairBtn = document.getElementById("btnPair");
+  pairBtn.textContent = pairSet ? "配對碼：已設定" : "配對碼：未設定";
+  pairBtn.classList.toggle("active", pairSet);
+  pairBtn.disabled = isScanActive;
+  const lrBtn = document.getElementById("btnLowRam");
+  lrBtn.textContent = `省記憶體待機：${lowRamIdle ? "開" : "關"}`;
+  lrBtn.classList.toggle("on", lowRamIdle);
+  const hoBtn = document.getElementById("btnHandover");
+  hoBtn.classList.toggle("active-toggle", stopAfterCycle);
+  hoBtn.innerHTML = stopAfterCycle ? "<span>✓ 本輪後停</span>" : "<span>本輪後停</span>";
+}
+
+async function setPairCode() {
+  if (isScanActive) return;
+  const code = prompt("輸入雙機配對碼（兩台要輸入同一組）\n留空按確定 = 清除配對碼", "");
+  if (code === null) return;
+  try {
+    const r = await fetch("/api/machine", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pair_code: code.trim() }),
+    });
+    const d = await r.json();
+    if (!d.ok) { alert(d.error || "設定失敗"); return; }
+    pairSet = !!d.pair_set;
+    renderMachineUI();
+    alert(pairSet ? "配對碼正確，已儲存。按「啟動」後會自動和另一台分工。" : "已清除配對碼。");
+  } catch (e) {
+    alert("設定失敗：" + e);
+  }
+}
+
+async function toggleLowRamIdle() {
+  lowRamIdle = !lowRamIdle;
+  renderMachineUI();
+  await fetch("/api/machine", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ low_ram_idle: lowRamIdle }),
+  });
+}
+
+async function toggleStopAfterCycle() {
+  stopAfterCycle = !stopAfterCycle;
+  renderMachineUI();
+  await fetch("/api/machine", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stop_after_cycle: stopAfterCycle }),
+  });
+}
+
+async function trimRamNow() {
+  try {
+    const r = await fetch("/api/trim-ram", { method: "POST" });
+    const d = await r.json();
+    if (d.ok) {
+      document.getElementById("ramTxt").textContent = `記憶體佔用：${d.ram_mb} MB (已釋放)`;
+    }
+  } catch {}
+}
+
+async function toggleScan(which) {
+  const active = { utaggo: isScanActive, parkboss: isPbActive, fortune88: isF88Active, dodohome: isDdhActive }[which];
+  const btn = document.getElementById({ utaggo: "btnUt", parkboss: "btnPb", fortune88: "btnF88", dodohome: "btnDdh" }[which]);
+  btn.disabled = true;
+  try {
+    if (active) {
+      await fetch("/api/stop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: which }),
+      });
+    } else {
+      if (!isScanActive && !isPbActive && !isF88Active && !isDdhActive) document.getElementById("logBody").innerHTML = "";
+      document.getElementById("plateDrawer").classList.remove("collapsed");
+      if (which === "parkboss") await startParkboss();
+      else if (which === "fortune88") await startFortune88();
+      else if (which === "dodohome") await startDodohome();
+      else await startScan();
+    }
+    await pollState();
+  } finally { btn.disabled = false; }
+}
+
+// 切換平台分頁：只顯示該平台的按鈕、速度表、車牌清單與紀錄
+function setTab(tab) {
+  if (!TABS.includes(tab)) tab = "utaggo";
+  currentTab = tab;
+  localStorage.setItem("pkm_tab", tab);
+  document.body.dataset.tab = tab;
+  document.querySelectorAll(".plat-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.getElementById("abListCount").textContent = (listCounts[tab] || 0).toLocaleString();
+  setPlateView(tab);
+  const box = document.getElementById("logBody");
+  box.scrollTop = box.scrollHeight;
+  pollState();
+}
+
+async function startParkboss() {
+  gauges.pb.peak = 0;
+  document.getElementById("pbPeak").textContent = "0.00";
+  const d = await (await fetch("/api/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target: "parkboss" }),
+  })).json();
+  if (!d.ok) alert(d.error || "啟動失敗");
+}
+
+async function startFortune88() {
+  gauges.f88.peak = 0;
+  document.getElementById("f88Peak").textContent = "0.00";
+  const d = await (await fetch("/api/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target: "fortune88" }),
+  })).json();
+  if (!d.ok) {
+    alert(d.error || "啟動失敗");
+    if (d.need_plates) openPlates("fortune88");
+  }
+}
+
+async function startDodohome() {
+  gauges.ddh.peak = 0;
+  document.getElementById("ddhPeak").textContent = "0.00";
+  const d = await (await fetch("/api/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target: "dodohome" }),
+  })).json();
+  if (!d.ok) {
+    alert(d.error || "啟動失敗");
+    if (d.need_plates) openPlates("dodohome");
+  }
+}
+
+async function startScan() {
+  gauges.ut.peak = 0;
+  document.getElementById("utPeak").textContent = "0.00";
+
+  await fetch("/api/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      target: "utaggo",
+      source: "dbf",
+      count: "2000",
+      users: usersCount,
+      machine_slot: machineSlot,
+      low_ram_idle: lowRamIdle,
+      speed: "slow",
+      interval: "30",
+      headless: true,
+      once: false,
+      no_proxy: false,
+    }),
+  });
+}
+
+// 渲染工作管理員風格多核心 IP 狀態網格 + 底部故障紀錄
+function escHtml(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+// ── 每顆核心的速度歷史（像工作管理員的 CPU 圖） ──
+const CORE_HIST_LEN = 60;          // 60 個點 = 過去 60 秒
+const coreHist = new Map();        // 核心編號 → 這顆核心的畫面元件 + 歷史資料
+let coreHistTick = 0;
+let coresExpanded = localStorage.getItem("pkm_cores_expanded") === "1";
+
+function makeCoreTile(gid) {
+  const el = document.createElement("div");
+  el.className = "core-tile";
+  el.innerHTML = `
+    <div class="core-top">
+      <span class="ct-name"><span class="host-chip"></span><span class="ct-id"></span></span>
+      <span class="core-badge"></span>
+    </div>
+    <div class="core-chart"><canvas></canvas><span class="cc-now"></span></div>
+    <div class="core-mid"><span class="cm-q"></span><span class="cm-ram"></span></div>
+    <div class="core-detail">
+      <div>目前速度<b class="cd-rate"></b></div>
+      <div>峰值<b class="cd-peak"></b></div>
+      <div>60 秒平均<b class="cd-avg"></b></div>
+      <div>已查<b class="cd-q"></b></div>
+      <div>錯誤<b class="cd-err"></b></div>
+      <div>記憶體<b class="cd-ram"></b></div>
+    </div>
+    <div class="core-msg"></div>`;
+  const $ = sel => el.querySelector(sel);
+  return {
+    gid, el, samples: [], hist: [], peak: 0, rate: 0, host: "A", st: "online",
+    chip: $(".host-chip"), idTxt: $(".ct-id"), badge: $(".core-badge"),
+    cvs: $("canvas"), now: $(".cc-now"),
+    midQ: $(".cm-q"), midRam: $(".cm-ram"), msg: $(".core-msg"),
+    dRate: $(".cd-rate"), dPeak: $(".cd-peak"), dAvg: $(".cd-avg"),
+    dQ: $(".cd-q"), dErr: $(".cd-err"), dRam: $(".cd-ram"),
+  };
+}
+
+function niceMax(v) {
+  const steps = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20];
+  for (const s of steps) if (v <= s) return s;
+  return Math.ceil(v / 10) * 10;
+}
+
+function drawAllCoreCharts() {
+  if (!coresExpanded) return;
+  let top = 0;
+  for (const h of coreHist.values()) for (const x of h.hist) if (x.v > top) top = x.v;
+  const scaleMax = niceMax(Math.max(0.5, top * 1.15));
+  document.getElementById("chartMax").textContent = `${scaleMax} /s`;
+  for (const h of coreHist.values()) drawCoreChart(h, scaleMax);
+}
+
+function drawCoreChart(h, scaleMax) {
+  const cvs = h.cvs;
+  const w = cvs.clientWidth, ht = cvs.clientHeight;
+  if (!w || !ht) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(ht * dpr)) {
+    cvs.width = Math.round(w * dpr);
+    cvs.height = Math.round(ht * dpr);
+  }
+  const ctx = cvs.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, ht);
+
+  const light = document.documentElement.getAttribute("data-theme") === "light";
+  const color = h.host === "B" ? "#A855F7" : "#0EA5E9";
+  const step = w / (CORE_HIST_LEN - 1);
+
+  // 格線（直 6 格、橫 4 格），跟工作管理員一樣
+  ctx.strokeStyle = light ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.06)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 1; i < 6; i++) { const x = Math.round(w * i / 6) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, ht); }
+  for (let i = 1; i < 4; i++) { const y = Math.round(ht * i / 4) + 0.5; ctx.moveTo(0, y); ctx.lineTo(w, y); }
+  ctx.stroke();
+
+  const data = h.hist;
+  if (!data.length) return;
+  const xAt = i => w - (data.length - 1 - i) * step;
+  const yAt = v => ht - Math.min(v / scaleMax, 1) * (ht - 3) - 1;
+
+  // 故障那幾秒底色標紅
+  ctx.fillStyle = "rgba(255,45,85,0.18)";
+  for (let i = 0; i < data.length; i++) {
+    if (data[i].st === "dead") ctx.fillRect(xAt(i) - step / 2, 0, step, ht);
+  }
+
+  // 面積 + 線
+  ctx.beginPath();
+  ctx.moveTo(xAt(0), ht);
+  for (let i = 0; i < data.length; i++) ctx.lineTo(xAt(i), yAt(data[i].v));
+  ctx.lineTo(xAt(data.length - 1), ht);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 0, 0, ht);
+  grad.addColorStop(0, color + "66");
+  grad.addColorStop(1, color + "14");
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.beginPath();
+  for (let i = 0; i < data.length; i++) {
+    const x = xAt(i), y = yAt(data[i].v);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = h.st === "dead" ? "#ff2d55" : color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function applyCoresExpanded() {
+  document.body.classList.toggle("cores-expanded", coresExpanded);
+  document.getElementById("expandTxt").textContent = coresExpanded ? "收合圖表 · 顯示紀錄" : "展開核心圖表";
+  if (coresExpanded) requestAnimationFrame(drawAllCoreCharts);
+}
+
+function toggleCoresExpanded() {
+  coresExpanded = !coresExpanded;
+  localStorage.setItem("pkm_cores_expanded", coresExpanded ? "1" : "0");
+  applyCoresExpanded();
+}
+window.addEventListener("resize", () => { if (coresExpanded) drawAllCoreCharts(); });
+
+function renderCoresAndFaults(cores, faults, hosts) {
+  const grid = document.getElementById("coresGrid");
+  const sumEl = document.getElementById("coreSummary");
+  const hostEl = document.getElementById("hostBadge");
+  hosts = hosts || {};
+  const localSlot = hosts.local_slot || machineSlot || "A";
+  const remoteSlot = hosts.remote_slot || (localSlot === "A" ? "B" : "A");
+  const offset = slot => (slot === "B" ? 10 : 0);
+
+  // 本機 + 另一台的核心合在一起：A 機 #01-#10、B 機 #11-#20
+  const all = [];
+  for (const c of (cores || [])) all.push({ ...c, host: localSlot, gid: c.id + offset(localSlot), remote: false });
+  for (const c of (hosts.remote_cores || [])) {
+    all.push({ ...c, host: remoteSlot, gid: Number(c.id) + offset(remoteSlot), remote: true, ram: 0, pl: "", msg: "" });
+  }
+  all.sort((a, b) => a.gid - b.gid);
+
+  document.body.classList.toggle("multi-host", !!hosts.multi_host);
+
+  if (hosts.multi_host) {
+    hostEl.className = "host-badge multi";
+    hostEl.textContent = `⚡ 多主機並發運行中（A 機 + B 機）`;
+  } else if (hosts.sync_on) {
+    hostEl.className = "host-badge single";
+    hostEl.textContent = `單機運行（${localSlot} 機）· ${remoteSlot} 機離線，它的車牌由本機接手`;
+  } else if (isScanActive && hosts && hosts.sync_off) {
+    hostEl.className = "host-badge single";
+    hostEl.textContent = `⚠️ 單機模式：${hosts.sync_off}`;
+  } else {
+    hostEl.className = "host-badge";
+    hostEl.textContent = isScanActive ? `${localSlot} 機` : "";
+  }
+
+  if (!all.length) {
+    sumEl.textContent = isScanActive ? "初始化核心中..." : "待命中";
+    return;
+  }
+
+  let onlineN = 0, deadN = 0, bootN = 0;
+  const now = Date.now();
+  const tick = now - coreHistTick >= 1000;
+  if (tick) coreHistTick = now;
+  const seen = new Set();
+  let orderChanged = false;
+
+  const emptyEl = grid.querySelector(".core-empty");
+  if (emptyEl) emptyEl.remove();
+
+  for (const c of all) {
+    const st = ["online", "dead", "throttled", "booting"].includes(c.st) ? c.st : "online";
+    if (st === "online") onlineN++;
+    else if (st === "dead") deadN++;
+    else bootN++;
+
+    const gid = c.gid;
+    seen.add(gid);
+    let h = coreHist.get(gid);
+    if (!h) {
+      h = makeCoreTile(gid);
+      coreHist.set(gid, h);
+      orderChanged = true;
+    }
+
+    // 用最近 10 秒「已查筆數」的增加量算出這顆核心的即時速度
+    const q = Number(c.q) || 0;
+    if (h.samples.length && q < h.samples[h.samples.length - 1].q) {
+      h.samples = []; h.hist = []; h.peak = 0;   // 換輪或重啟，計數歸零
+    }
+    h.samples.push({ t: now, q });
+    while (h.samples.length > 2 && now - h.samples[1].t >= 10000) h.samples.shift();
+    const first = h.samples[0];
+    const dt = (now - first.t) / 1000;
+    h.rate = dt >= 1 ? Math.max(0, (q - first.q) / dt) : 0;
+    if (h.rate > h.peak) h.peak = h.rate;
+    if (tick) {
+      h.hist.push({ v: h.rate, st });
+      if (h.hist.length > CORE_HIST_LEN) h.hist.shift();
+    }
+    h.host = c.host;
+    h.st = st;
+
+    const label = st === "online" ? "正常" : (st === "dead" ? "故障離線" : (st === "throttled" ? "限流重驗" : "啟動中"));
+    const ramStr = c.remote ? "遠端" : (c.ram > 0 ? `${Math.round(c.ram)}MB` : "--");
+    const e = Number(c.e) || 0;
+    const msg = c.remote ? `${c.host} 機運行中` : (c.msg || (c.pl ? "車牌 " + c.pl : "待命"));
+    const avg = h.hist.length ? h.hist.reduce((a, x) => a + x.v, 0) / h.hist.length : 0;
+    const errPct = q + e > 0 ? (e * 100 / (q + e)) : 0;
+
+    h.el.className = `core-tile ${st} host-${c.host}`;
+    h.el.title = `${c.host} 機 | ${c.ip || ""} | ${c.msg || label}`;
+    h.chip.className = `host-chip ${c.host}`;
+    h.chip.textContent = c.host;
+    h.idTxt.textContent = `#${String(gid + 1).padStart(2, "0")} ${c.ip || ""}`;
+    h.badge.textContent = label;
+    h.midQ.textContent = `已查 ${q} 筆${e > 0 ? " · 錯" + e : ""}`;
+    h.midRam.textContent = ramStr;
+    h.msg.textContent = msg;
+    h.now.innerHTML = `${h.rate.toFixed(2)} <small>/s</small>`;
+    h.dRate.textContent = `${h.rate.toFixed(2)} /s`;
+    h.dPeak.textContent = `${h.peak.toFixed(2)} /s`;
+    h.dAvg.textContent = `${avg.toFixed(2)} /s`;
+    h.dQ.textContent = `${q.toLocaleString()} 筆`;
+    h.dErr.textContent = `${e} 次 (${errPct.toFixed(0)}%)`;
+    h.dErr.classList.toggle("bad", errPct >= 10);
+    h.dRam.textContent = ramStr;
+  }
+
+  // 已經不存在的核心拿掉；新增核心時照編號重新排好
+  for (const [gid, h] of coreHist) {
+    if (!seen.has(gid)) { h.el.remove(); coreHist.delete(gid); }
+  }
+  if (orderChanged) {
+    [...coreHist.keys()].sort((a, b) => a - b).forEach(gid => grid.appendChild(coreHist.get(gid).el));
+  }
+  if (tick || orderChanged) drawAllCoreCharts();
+  sumEl.textContent = `正常 ${onlineN} · 啟動/重試 ${bootN} · 故障 ${deadN}（共 ${all.length} 核）`;
+
+  const fBox = document.getElementById("faultBox");
+  if (!faults || !faults.length) {
+    fBox.classList.remove("has-fault");
+    fBox.innerHTML = '<div class="fault-ok">故障診斷紀錄：目前所有 IP 節點連線健康，無異常或斷線事件。</div>';
+  } else {
+    fBox.classList.add("has-fault");
+    fBox.innerHTML = faults.slice().reverse().map(f =>
+      `<div class="fault-row ${f.st}"><span>[${f.ts}]</span><strong>${localSlot} 機 CORE #${String(f.core + offset(localSlot)).padStart(2, "0")} (${f.ip})</strong><span>${f.msg}</span></div>`
+    ).join("");
+  }
+}
+
+// 左側 2,000 筆車牌清單 O(1) 更新
+function rebuildPlateList(plates, states) {
+  const list = document.getElementById("plateList");
+  list.innerHTML = "";
+  plateNodes.clear();
+  plateStates.clear();
+  const frag = document.createDocumentFragment();
+  for (const p of plates) {
+    const st = (states && states[p]) || { s: "pending", d: "" };
+    plateStates.set(p, st);
+    const el = document.createElement("div");
+    el.className = `plate-item ${st.s}`;
+    const subTxt = st.d || (st.s === "clean" ? "安全 · 未命中" : (st.s === "hit" ? "黑名單命中" : "排隊待查"));
+    el.innerHTML = `<div class="plate-code"><span>${p}</span><span class="plate-tag"></span></div><div class="pl-sub">${subTxt}</div>`;
+    plateNodes.set(p, el);
+    frag.appendChild(el);
+  }
+  list.appendChild(frag);
+  applyPlateFilter();
+  updateDrawerCounts();
+}
+
+// 左側名單跟著最新進度往下滑；使用者自己在滑名單時先停 8 秒，不搶畫面
+let followPausedUntil = 0;
+for (const ev of ["wheel", "touchmove", "pointerdown"]) {
+  document.getElementById("plateList").addEventListener(ev, () => { followPausedUntil = Date.now() + 8000; }, { passive: true });
+}
+function followPlate(el) {
+  if (!el || el.style.display === "none" || Date.now() < followPausedUntil) return;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function patchPlate(plate, status, detail) {
+  plateStates.set(plate, { s: status, d: detail });
+  const el = plateNodes.get(plate);
+  if (!el) return;
+  el.className = `plate-item ${status}`;
+  const sub = el.querySelector(".pl-sub");
+  if (sub) sub.textContent = detail || (status === "clean" ? "安全 · 未命中" : (status === "hit" ? "黑名單命中！" : (status === "checking" ? "查詢中…" : "重查中")));
+  if (status === "hit") document.getElementById("plateList").prepend(el);
+  const kw = document.getElementById("plateSearch").value.trim().toUpperCase();
+  const okF = plateFilter === "all" || status === plateFilter;
+  const okK = !kw || plate.includes(kw);
+  el.style.display = (okF && okK) ? "" : "none";
+  if (status === "checking") followPlate(el);
+}
+
+function setPlateFilter(f, btn) {
+  plateFilter = f;
+  document.querySelectorAll("#filterTabs .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
+  applyPlateFilter();
+}
+
+function applyPlateFilter() {
+  const kw = document.getElementById("plateSearch").value.trim().toUpperCase();
+  for (const [p, el] of plateNodes.entries()) {
+    const st = (plateStates.get(p) || {}).s || "pending";
+    el.style.display = ((plateFilter === "all" || st === plateFilter) && (!kw || p.includes(kw))) ? "" : "none";
+  }
+}
+
+function updateDrawerCounts() {
+  let hit = 0, clean = 0;
+  for (const st of plateStates.values()) {
+    if (st.s === "hit") hit++;
+    else if (st.s === "clean") clean++;
+  }
+  document.getElementById("drawerCounts").textContent = `命中 ${hit} · 安全 ${clean}`;
+}
+
+function setLogFilter(mode) {
+  logFilter = mode;
+  document.getElementById("lfAll").classList.toggle("on", mode === "all");
+  document.getElementById("lfImportant").classList.toggle("on", mode === "important");
+  const box = document.getElementById("logBody");
+  for (const node of box.children) {
+    if (node.id === "logPlaceholder") continue;
+    const imp = node.classList.contains("found") || node.classList.contains("error") || node.classList.contains("warn");
+    node.style.display = (mode === "all" || imp) ? "" : "none";
+  }
+}
+
+function clearLogs() {
+  document.getElementById("logBody").innerHTML = '<div id="logPlaceholder" class="log-empty">畫面紀錄已清空（背景查詢仍持續進行）。</div>';
+}
+
+// 左側車牌清單跟著目前的平台分頁
+function setPlateView(view) {
+  plateView = view;
+  plateVer = 0;
+  plateNodes.clear();
+  plateStates.clear();
+  const name = LIST_NAMES[view] || "uTagGo";
+  document.getElementById("plateList").innerHTML = `<div class="empty-plates">按右邊「啟動 ${name}」後<br/>這裡會顯示每一筆的查詢進度</div>`;
+  document.getElementById("drawerCounts").textContent = "尚未啟動";
+  pollPlates();
+}
+
+async function pollPlates() {
+  const view = plateView;
+  try {
+    const r = await fetch(`/api/plates?list=${view}&since_ver=${plateVer}`);
+    const d = await r.json();
+    if (view !== plateView || d.ver === plateVer) return;  // 等待期間切到另一邊了，這份不要用
+    plateVer = d.ver;
+    if (d.full && d.plates && d.plates.length) rebuildPlateList(d.plates, d.states);
+    else if (d.updates && d.updates.length) {
+      for (const u of d.updates) patchPlate(u.p, u.s, u.d);
+      if (view !== "utaggo") {
+        // 路邊停車／台灣聯通沒有「查詢中」狀態，跟著最後查完的那筆走（命中的會排到最上面，不跟）
+        const last = d.updates.filter(u => u.s !== "hit").pop();
+        if (last) followPlate(plateNodes.get(last.p));
+      }
+      updateDrawerCounts();
+    }
+  } catch {}
+}
+
+function fmtBytes(b) {
+  if (!b || b <= 0) return "0 KB";
+  if (b < 1048576) return `${(b / 1024).toFixed(0)} KB`;
+  if (b < 1073741824) return `${(b / 1048576).toFixed(1)} MB`;
+  return `${(b / 1073741824).toFixed(2)} GB`;
+}
+
+function drawWave(canvasId, data, color) {
+  const cvs = document.getElementById(canvasId);
+  if (!cvs) return;
+  const ctx = cvs.getContext("2d");
+  const W = cvs.width, H = cvs.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!data || data.length < 2) return;
+  const maxVal = Math.max(0.5, ...data) * 1.15;
+  const step = W / (data.length - 1);
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let i = 0; i < data.length; i++) {
+    ctx.lineTo(i * step, H - (data[i] / maxVal) * H);
+  }
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fillStyle = color + "22";
+  ctx.fill();
+  ctx.beginPath();
+  for (let i = 0; i < data.length; i++) {
+    const x = i * step, y = H - (data[i] / maxVal) * H;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+async function pollState() {
+  try {
+    const r = await fetch(`/api/state?since=${logSeq}`);
+    const s = await r.json();
+    isScanActive = !!s.running;
+    renderListCounts(s.list_counts);
+    isWaitingLoop = !!(s.running && s.next_rem_secs > 0);
+    isPbActive = !!s.pb_running;
+    isPbWaiting = !!(s.pb_running && s.pb_waiting);
+    isF88Active = !!s.f88_running;
+    isDdhActive = !!s.ddh_running;
+    const allDead = !!s.all_dead;
+    const pb = s.pb || { done: 0, total: 0, pct: 0, qps: 0, eta_text: "--", found: 0 };
+    // worker 全死或沒在跑 → 速度表歸零，不顯示衰減中的假速度
+    const utQps = (s.running && !allDead) ? s.qps : 0;
+    const pbQps = s.pb_running ? pb.qps : 0;
+    setGauge(gauges.ut, utQps, (s.running || s.done > 0) ? s.pct : 0, s.done, s.total);
+    setGauge(gauges.pb, pbQps, (s.pb_running || pb.done > 0) ? pb.pct : 0, pb.done, pb.total);
+    if (s.qps > gauges.ut.peak) {
+      gauges.ut.peak = s.qps;
+      document.getElementById("utPeak").textContent = s.qps.toFixed(2);
+    }
+    if (pb.qps > gauges.pb.peak) {
+      gauges.pb.peak = pb.qps;
+      document.getElementById("pbPeak").textContent = pb.qps.toFixed(2);
+    }
+    const pbScanning = s.pb_running && !pb.idle && pb.total > 0 && pb.done < pb.total;
+    const pbShown = pb.total || Math.min(5000, listCounts.parkboss);
+    if (pb.idle) {
+      document.getElementById("pbDone").textContent = (pb.window_checked || 0).toLocaleString();
+      document.getElementById("pbTotal").textContent = (pb.window_total || 0).toLocaleString();
+    } else {
+      document.getElementById("pbDone").textContent = pb.done.toLocaleString();
+      document.getElementById("pbTotal").textContent = pbShown.toLocaleString();
+    }
+    if (!pbScanning && pb.refresh_ts) {
+      document.getElementById("pbEtaLbl").textContent = "下次資料更新";
+      document.getElementById("pbEta").textContent = fmtPbRefresh(pb);
+    } else {
+      document.getElementById("pbEtaLbl").textContent = "預估剩餘";
+      document.getElementById("pbEta").textContent = pb.eta_text;
+    }
+    document.getElementById("pbFound").textContent = pb.found;
+
+    for (const [id, on, name] of [["btnUt", s.running, "uTagGo"], ["btnPb", s.pb_running, "路邊停車"]]) {
+      const btn = document.getElementById(id);
+      btn.className = `btn ${on ? "btn-danger" : "btn-primary"} ${id === "btnUt" ? "only-ut" : "only-pb"}`;
+      btn.firstElementChild.textContent = `${on ? "停止" : "啟動"} ${name}`;
+    }
+    const f88Btn = document.getElementById("btnF88");
+    f88Btn.className = `btn ${s.f88_running ? "btn-f88-stop" : "btn-f88"} only-f88`;
+    f88Btn.firstElementChild.textContent = `${s.f88_running ? "停止" : "啟動"} 台灣聯通`;
+
+    const ddhBtn = document.getElementById("btnDdh");
+    ddhBtn.className = `btn ${s.ddh_running ? "btn-f88-stop" : "btn-f88"} only-ddh`;
+    ddhBtn.style.background = s.ddh_running ? "rgba(245,158,11,0.15)" : "linear-gradient(180deg,#fbbf24 0%,#f59e0b 55%,#d97706 100%)";
+    ddhBtn.style.color = s.ddh_running ? "#f59e0b" : "#fff";
+    ddhBtn.style.borderColor = s.ddh_running ? "#f59e0b" : "transparent";
+    ddhBtn.firstElementChild.textContent = `${s.ddh_running ? "停止" : "啟動"} 嘟嘟房`;
+
+    // 台灣聯通：速度表 + 統計卡
+    const f88 = s.f88 || { done: 0, total: 0, pct: 0, qps: 0, errors: 0, found: 0, cycle: 0, eta_text: "--" };
+    setGauge(gauges.f88, s.f88_running ? f88.qps : 0, (s.f88_running || f88.done > 0) ? f88.pct : 0, f88.done, f88.total);
+    if (f88.qps > gauges.f88.peak) {
+      gauges.f88.peak = f88.qps;
+      document.getElementById("f88Peak").textContent = f88.qps.toFixed(2);
+    }
+    document.getElementById("f88Done").textContent = f88.done.toLocaleString();
+    document.getElementById("f88Total").textContent = (f88.total || listCounts.fortune88 || 0).toLocaleString();
+    document.getElementById("f88Eta").textContent = f88.eta_text;
+    document.getElementById("f88Cycle").textContent = f88.cycle ? `第 ${f88.cycle} 輪` : "--";
+    document.getElementById("f88Found").textContent = f88.found;
+    document.getElementById("f88HitCard").classList.toggle("alert-hit", f88.found > 0);
+    document.getElementById("f88Rate").textContent = f88.done > 0
+      ? `${Math.max(0, (f88.done - f88.errors) * 100 / f88.done).toFixed(1)}%` : "100%";
+    document.getElementById("f88Errors").textContent = `失敗 ${f88.errors} 筆`;
+
+    // 嘟嘟房：速度表 + 統計卡
+    const ddh = s.ddh || { done: 0, total: 0, pct: 0, qps: 0, errors: 0, found: 0, cycle: 0, eta_text: "--" };
+    setGauge(gauges.ddh, s.ddh_running ? ddh.qps : 0, (s.ddh_running || ddh.done > 0) ? ddh.pct : 0, ddh.done, ddh.total);
+    if (ddh.qps > gauges.ddh.peak) {
+      gauges.ddh.peak = ddh.qps;
+      document.getElementById("ddhPeak").textContent = ddh.qps.toFixed(2);
+    }
+    document.getElementById("ddhDone").textContent = ddh.done.toLocaleString();
+    document.getElementById("ddhTotal").textContent = (ddh.total || listCounts.dodohome || 0).toLocaleString();
+    document.getElementById("ddhEta").textContent = ddh.eta_text;
+    document.getElementById("ddhCycle").textContent = ddh.cycle ? `第 ${ddh.cycle} 輪` : "--";
+    document.getElementById("ddhFound").textContent = ddh.found;
+    document.getElementById("ddhHitCard").classList.toggle("alert-hit", ddh.found > 0);
+    document.getElementById("ddhRate").textContent = ddh.done > 0
+      ? `${Math.max(0, (ddh.done - ddh.errors) * 100 / ddh.done).toFixed(1)}%` : "100%";
+    document.getElementById("ddhErrors").textContent = `失敗 ${ddh.errors} 筆`;
+
+    // 路邊停車統計卡
+    document.getElementById("pbKpiFound").textContent = pb.found;
+    document.getElementById("pbHitCard").classList.toggle("alert-hit", pb.found > 0);
+    document.getElementById("pbKpiRate").textContent = pb.done > 0
+      ? `${Math.max(0, (pb.done - pb.errors) * 100 / pb.done).toFixed(1)}%` : "100%";
+    document.getElementById("pbKpiErr").textContent = `失敗 ${pb.errors || 0} 筆`;
+
+    document.getElementById("usersSlider").disabled = s.running;
+    document.getElementById("btnMinus").disabled = s.running;
+    document.getElementById("btnPlus").disabled = s.running;
+    document.getElementById("btnHandover").style.display = (s.running || s.pb_running || s.f88_running || s.ddh_running) ? "inline-flex" : "none";
+
+    slotDetected = !!(s.hosts && s.hosts.sync_on);
+    syncOffReason = (s.hosts && s.hosts.sync_off) || "";
+    if (slotDetected && (s.hosts.local_slot === "A" || s.hosts.local_slot === "B")) {
+      machineSlot = s.hosts.local_slot;
+    }
+    stopAfterCycle = !!s.stop_after_cycle;
+    renderMachineUI();
+
+    if (s.ram_mb !== undefined && s.ram_mb > 0) {
+      document.getElementById("ramTxt").textContent = `記憶體佔用：${Math.round(s.ram_mb)} MB`;
+    }
+    renderCoresAndFaults(s.cores, s.fault_logs, s.hosts);
+
+    if (s.qps_hist_a) {
+      drawWave("waveA", s.qps_hist_a, "#0EA5E9");
+      const lastA = s.qps_hist_a.length ? s.qps_hist_a[s.qps_hist_a.length - 1] : 0;
+      document.getElementById("waveQpsA").textContent = `${lastA.toFixed(1)} /s`;
+    }
+    if (s.qps_hist_b) {
+      drawWave("waveB", s.qps_hist_b, "#A855F7");
+      const lastB = s.qps_hist_b.length ? s.qps_hist_b[s.qps_hist_b.length - 1] : 0;
+      document.getElementById("waveQpsB").textContent = `${lastB.toFixed(1)} /s`;
+    }
+
+    // 各分頁上的狀態燈與一句話狀態
+    let utTxt = "未啟動", utLed = "";
+    if (s.running) {
+      if (s.next_rem_secs > 0) {
+        const m = String(Math.floor(s.next_rem_secs / 60)).padStart(2, "0");
+        const sc = String(s.next_rem_secs % 60).padStart(2, "0");
+        utLed = "wait"; utTxt = `待命，下輪 ${m}:${sc}`;
+      } else if (s.done === 0) {
+        utLed = "boot"; utTxt = `啟動 ${usersCount} 核中...`;
+      } else {
+        utLed = "live"; utTxt = `第 ${s.cycle || 1} 輪 ${s.done.toLocaleString()}/${(s.total || 0).toLocaleString()}`;
+      }
+    }
+    let pbTxt = "未啟動", pbLed = "";
+    if (s.pb_running) {
+      pbLed = pbScanning ? "live" : "wait";
+      pbTxt = pbScanning ? `查詢中 ${pb.done.toLocaleString()}/${pb.total.toLocaleString()}` : (pb.idle ? "等資料更新" : "待命");
+    }
+    let f88Txt = "未啟動", f88Led = "";
+    if (s.f88_running) {
+      if (f88.waiting) { f88Led = "wait"; f88Txt = f88.eta_text.replace("下輪", "待命，下輪"); }
+      else if (f88.total > 0) { f88Led = "live"; f88Txt = `查詢中 ${f88.done}/${f88.total}`; }
+      else { f88Led = "boot"; f88Txt = "啟動中..."; }
+    }
+    let ddhTxt = "未啟動", ddhLed = "";
+    if (s.ddh_running) {
+      if (ddh.waiting) { ddhLed = "wait"; ddhTxt = ddh.eta_text.replace("下輪", "待命，下輪"); }
+      else if (ddh.total > 0) { ddhLed = "live"; ddhTxt = `查詢中 ${ddh.done}/${ddh.total}`; }
+      else { ddhLed = "boot"; ddhTxt = "啟動中..."; }
+    }
+    const tabStatus = [
+      ["Ut", utLed, utTxt, listCounts.utaggo, s.found],
+      ["Pb", pbLed, pbTxt, listCounts.parkboss, pb.found],
+      ["F88", f88Led, f88Txt, listCounts.fortune88, f88.found],
+      ["Ddh", ddhLed, ddhTxt, listCounts.dodohome, ddh.found],
+    ];
+    for (const [k, ledCls, txt, n, hits] of tabStatus) {
+      document.getElementById(`ptDot${k}`).className = `dot ${ledCls}`;
+      const sub = document.getElementById(`ptSub${k}`);
+      sub.textContent = `名單 ${(n || 0).toLocaleString()} 筆 · ${txt}${hits > 0 ? ` · 命中 ${hits}` : ""}`;
+      sub.title = sub.textContent;
+    }
+
+    const tot = s.total || Math.min(2000, listCounts.utaggo);
+    const drawerTitle = {
+      utaggo: `uTagGo 本輪 ${tot.toLocaleString()} 筆`,
+      parkboss: `路邊 這次更新 ${pbShown.toLocaleString()} 筆`,
+      fortune88: `聯通 本輪 ${(f88.total || listCounts.fortune88 || 0).toLocaleString()} 筆`,
+      dodohome: `嘟嘟房 本輪 ${(ddh.total || listCounts.dodohome || 0).toLocaleString()} 筆`,
+    }[plateView];
+    document.getElementById("drawerTitle").textContent = drawerTitle;
+    document.getElementById("tDone").textContent = s.done.toLocaleString();
+    document.getElementById("tTotal").textContent = tot.toLocaleString();
+    document.getElementById("tEta").textContent = s.eta_text;
+    document.getElementById("tFound").textContent = s.found;
+    document.getElementById("hitCard").classList.toggle("alert-hit", s.found > 0);
+
+    const rate = s.done > 0 ? Math.max(0, ((s.done - s.errors) * 100 / s.done)).toFixed(1) : "100";
+    document.getElementById("tSuccessRate").textContent = `${rate}%`;
+    document.getElementById("tErrBlk").textContent = `失敗 ${s.errors} · 限流 ${s.blocks}`;
+    document.getElementById("tStartup").textContent = s.startup_secs !== null ? `${s.startup_secs} 秒` : "--";
+
+    document.getElementById("trafficVal").textContent = fmtBytes(s.real_bytes);
+    document.getElementById("trafficSub").textContent = `月推算 ${s.monthly_gb} GB`;
+
+    const totQ = s.total_queries !== undefined ? s.total_queries : (initSavedQueries + s.done);
+    const totF = s.total_found !== undefined ? s.total_found : (initSavedFound + s.found);
+    document.getElementById("histQueries").textContent = totQ.toLocaleString();
+    document.getElementById("histSub").textContent = `累計查獲 ${totF} 台`;
+
+    if (s.logs && s.logs.length) {
+      const box = document.getElementById("logBody");
+      const ph = document.getElementById("logPlaceholder");
+      if (ph) ph.remove();
+      const nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 70;
+      const frag = document.createDocumentFragment();
+      for (const item of s.logs) {
+        const div = document.createElement("div");
+        div.className = `ll ${item.level}`;
+        div.dataset.src = item.src || "sys";
+        div.textContent = item.text;
+        if (logFilter === "important" && !["found", "error", "warn"].includes(item.level)) {
+          div.style.display = "none";
+        }
+        frag.appendChild(div);
+        logSeq = item.id;
+      }
+      box.appendChild(frag);
+      while (box.childNodes.length > 1500) box.removeChild(box.firstChild);
+      if (nearEnd) box.scrollTop = box.scrollHeight;
+    }
+  } catch {}
+}
+
+async function openReport() {
+  document.getElementById("repModal").classList.add("open");
+  try {
+    const r = await fetch("/api/report");
+    const d = await r.json();
+    if (d.utaggo) {
+      document.getElementById("utRate").textContent = `${d.utaggo.avg_rate}%`;
+      document.getElementById("utMeta").textContent = `累計 ${d.utaggo.cycles} 輪 · 查詢 ${d.utaggo.total_queries.toLocaleString()} 筆 · 限流 ${d.utaggo.total_blocks} 次 · 命中 ${d.utaggo.total_found} 台`;
+    }
+    if (d.parkboss) {
+      document.getElementById("pbRate").textContent = `${d.parkboss.avg_rate}%`;
+      document.getElementById("pbMeta").textContent = `累計 ${d.parkboss.cycles} 輪 · 查詢 ${d.parkboss.total_queries.toLocaleString()} 筆 · 當日命中 ${d.parkboss.total_found} 台`;
+    }
+    if (d.fortune88) {
+      document.getElementById("f88RepRate").textContent = `${d.fortune88.avg_rate}%`;
+      document.getElementById("f88RepMeta").textContent = `累計 ${d.fortune88.cycles} 輪 · 查詢 ${d.fortune88.total_queries.toLocaleString()} 筆 · 命中 ${d.fortune88.total_found} 台`;
+    }
+    if (d.dodohome) {
+      document.getElementById("ddhRepRate").textContent = `${d.dodohome.avg_rate}%`;
+      document.getElementById("ddhRepMeta").textContent = `累計 ${d.dodohome.cycles} 輪 · 查詢 ${d.dodohome.total_queries.toLocaleString()} 筆 · 命中 ${d.dodohome.total_found} 台`;
+    }
+    const tb = document.getElementById("repBody");
+    tb.innerHTML = (d.rows || []).map(x => `<tr>
+      <td>${x["時間"]||""}</td><td>${x["平台"]||""}</td><td>${x["輪次"]||""}</td>
+      <td>${x["總筆數"]||""}</td><td>${x["成功率%"]||""}</td><td>${x["失敗筆數"]||""}</td>
+      <td>${x["被限流次數"]||""}</td><td>${x["Worker存活"]||""}</td><td>${x["命中數"]||""}</td>
+      <td>${x["耗時(分)"]||""}</td><td>${x["速度(筆/秒)"]||""}</td>
+    </tr>`).join("") || `<tr><td colspan="11" style="padding:24px;color:var(--text-muted)">尚無歷史紀錄</td></tr>`;
+  } catch {}
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+async function openCsv() { await fetch("/api/open-csv", { method: "POST" }); }
+
+function fmtPbRefresh(pb) {
+  const now = Date.now() / 1000;
+  const at = new Date(pb.refresh_ts * 1000);
+  const hhmm = String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0");
+  if (now >= pb.refresh_ts) return "已更新，下一輪開查";
+  const left = Math.max(0, Math.floor(pb.refresh_ts - now));
+  const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), sec = left % 60;
+  const cd = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+  return `${hhmm}（剩 ${cd}）`;
+}
+
+function showPlateMsg(ok, html) {
+  const el = document.getElementById("plateImportMsg");
+  el.style.display = "block";
+  el.style.background = ok ? "var(--success-soft)" : "var(--accent-soft)";
+  el.style.border = ok ? "1px solid rgba(34,197,94,0.35)" : "1px solid var(--accent-border)";
+  el.style.color = "var(--text-primary)";
+  el.innerHTML = html;
+}
+
+function escHtml(t) {
+  return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+const LIST_NAMES = { utaggo: "uTagGo", parkboss: "路邊停車", fortune88: "台灣聯通", dodohome: "嘟嘟房" };
+const LIST_INFO = {
+  utaggo: "這份名單只給 <b>uTagGo</b> 用。每輪最多查 2,000 筆，名單更多時每輪隨機抽，新匯入的車牌排最前面先查。",
+  parkboss: "這份名單只給 <b>路邊停車</b> 用。每次資料更新（17:00、00:00）最多查 5,000 筆，超過的下次更新接著查。",
+  fortune88: "這份名單只給 <b>台灣聯通</b> 用，跟其他平台完全分開。每 30 分鐘把整份名單查一遍，<b style='color:var(--warning)'>上限 40 筆</b>（每台車要查 396 個停車場，太多台 30 分鐘跑不完）。",
+  dodohome: "這份名單只給 <b>嘟嘟房</b> 用，跟其他平台完全分開。每 30 分鐘把整份名單查一遍，<b style='color:var(--warning)'>上限 40 筆</b>。",
+};
+// 名單管理視窗目前在管哪一份名單（開啟時跟著目前分頁）
+let plateTarget = "utaggo";
+
+function renderListCounts(c) {
+  if (!c) return;
+  listCounts = { utaggo: c.utaggo || 0, parkboss: c.parkboss || 0, fortune88: c.fortune88 || 0, dodohome: c.dodohome || 0 };
+  const { utaggo: ut, parkboss: pb, fortune88: f, dodohome: d } = listCounts;
+  document.getElementById("dbfInfo").textContent =
+    `uTagGo ${ut.toLocaleString()} · 路邊 ${pb.toLocaleString()} · 聯通 ${f.toLocaleString()} · 嘟嘟房 ${d.toLocaleString()} 筆`;
+  document.getElementById("utList").textContent = `名單 ${ut.toLocaleString()} 筆`;
+  document.getElementById("pbList").textContent = `名單 ${pb.toLocaleString()} 筆`;
+  document.getElementById("pbKpiList").textContent = pb.toLocaleString();
+  document.getElementById("f88KpiList").textContent = f.toLocaleString();
+  document.getElementById("ddhKpiList").textContent = d.toLocaleString();
+  document.getElementById("abListCount").textContent = (listCounts[currentTab] || 0).toLocaleString();
+}
+
+async function refreshImported() {
+  try {
+    const d = await (await fetch("/api/plates/imported")).json();
+    renderListCounts(Object.fromEntries(Object.entries(d.lists).map(([t, x]) => [t, x.total])));
+    const x = d.lists[plateTarget] || { total: 0, imported: 0, replaced: false };
+    let summary = `目前 <b>${x.total.toLocaleString()}</b> 筆`;
+    if (plateTarget !== "fortune88" && plateTarget !== "dodohome") {
+      summary += `（${x.replaced ? "已取代原始 DBF 名單" : `原始 DBF + 網頁匯入 ${x.imported.toLocaleString()} 筆`}）`;
+    }
+    if (plateTarget === "utaggo") summary += `<br>等待優先查詢 <b>${d.priority_pending.toLocaleString()}</b> 筆`;
+    document.getElementById("impLists").innerHTML = summary;
+    document.getElementById("btnUndoLists").disabled = !d.can_undo;
+    const recent = d.recent.filter(r => r.in.includes(plateTarget));
+    document.getElementById("impRecent").innerHTML = recent.length
+      ? recent.map(r => `<div style="display:flex;justify-content:space-between;padding:3px 2px;border-bottom:1px solid var(--border)"><span>${escHtml(r.plate)}</span><span style="color:var(--text-muted)">${escHtml(r.added || "")}</span></div>`).join("")
+      : `<div style="color:var(--text-muted);padding:6px 2px">這份名單還沒有從網頁匯入過車牌</div>`;
+  } catch (e) { console.error("imported fetch error", e); }
+}
+
+function importChoice(name) {
+  return document.querySelector(`input[name="${name}"]:checked`).value;
+}
+
+function targetLabel(target) {
+  return LIST_NAMES[target];
+}
+
+async function postLists(url, headers, okMsg) {
+  try {
+    const d = await (await fetch(url, { method: "POST", headers })).json();
+    showPlateMsg(d.ok, d.ok ? okMsg : escHtml(d.error || "失敗"));
+  } catch (e) { showPlateMsg(false, "失敗：" + escHtml(e)); }
+  refreshImported();
+}
+
+function openPlates(target) {
+  plateTarget = TABS.includes(target) ? target : currentTab;
+  document.getElementById("platesTitle").textContent = `${LIST_NAMES[plateTarget]} 名單管理`;
+  let info = LIST_INFO[plateTarget];
+  if (plateTarget === "fortune88") {
+    const cur = listCounts.fortune88 || 0, remain = Math.max(0, 40 - cur);
+    info += `<br>目前 <b>${cur}</b> 筆，還可以再加 <b style="color:${remain > 0 ? 'var(--success)' : 'var(--danger)'}">${remain}</b> 筆。`;
+  }
+  if (plateTarget === "dodohome") {
+    const cur = listCounts.dodohome || 0, remain = Math.max(0, 40 - cur);
+    info += `<br>目前 <b>${cur}</b> 筆，還可以再加 <b style="color:${remain > 0 ? 'var(--success)' : 'var(--danger)'}">${remain}</b> 筆。`;
+  }
+  document.getElementById("platesInfo").innerHTML = info
+    + "<br>支援 Excel (.xls / .xlsx)、CSV、TXT、DBF，或直接把車牌貼在下面（一行一個、用逗號隔開都可以）。";
+  const isEmptyDefault = plateTarget === "fortune88" || plateTarget === "dodohome";
+  const reset = document.getElementById("btnResetList");
+  reset.textContent = isEmptyDefault ? "清空名單" : "回到原始名單";
+  reset.title = isEmptyDefault ? `把${LIST_NAMES[plateTarget]}名單整份清空` : "拿掉網頁匯入的車牌，回到原始 DBF 名單";
+  document.getElementById("platesModal").classList.add("open");
+  document.getElementById("plateImportMsg").style.display = "none";
+
+  // 從其他平台複製名單的按鈕列
+  const copySection = document.getElementById("copyFromSection");
+  const copyBtns = document.getElementById("copyFromBtns");
+  const others = TABS.filter(t => t !== plateTarget && (listCounts[t] || 0) > 0);
+  if (others.length > 0) {
+    copySection.style.display = "block";
+    copyBtns.innerHTML = others.map(t =>
+      `<button class="btn btn-secondary" style="height:30px;padding:0 12px;font-size:12px" onclick="copyFromPlatform('${t}')">`
+      + `從 ${LIST_NAMES[t]}（${(listCounts[t] || 0).toLocaleString()} 筆）複製</button>`
+    ).join("");
+  } else {
+    copySection.style.display = "none";
+  }
+
+  refreshImported();
+}
+
+async function copyFromPlatform(source) {
+  const target = plateTarget;
+  const mode = importChoice("impMode");
+  const srcName = LIST_NAMES[source] || source;
+  const tgtName = LIST_NAMES[target] || target;
+  if (!confirm(`確定要把「${srcName}」的 ${(listCounts[source] || 0).toLocaleString()} 筆車牌${mode === "replace" ? "整份取代" : "加入"}到「${tgtName}」的名單？`)) return;
+  try {
+    const r = await fetch("/api/plates/copy-from", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source, target, mode }),
+    });
+    const d = await r.json();
+    if (d.ok) {
+      const res = d.lists && d.lists[target];
+      const msg = res
+        ? `已從「${d.source_name}」複製 <b>${d.found.toLocaleString()}</b> 筆車牌（新增 ${res.added}，重複 ${res.duplicate}，共 ${res.total} 筆）`
+        : `已複製 ${d.found.toLocaleString()} 筆`;
+      showPlateMsg(true, msg);
+    } else {
+      showPlateMsg(false, escHtml(d.error || "複製失敗"));
+    }
+  } catch (e) {
+    showPlateMsg(false, "複製失敗：" + escHtml(e));
+  }
+  refreshImported();
+}
+
+async function sendPlateImport(filename, body) {
+  const target = plateTarget, mode = importChoice("impMode");
+  if (mode === "replace") {
+    const cur = `${LIST_NAMES[target]} 現在的 ${(listCounts[target] || 0).toLocaleString()} 筆`;
+    if (!confirm(`確定要取代嗎？\n\n${cur}會整份換成這次匯入的車牌。\n換錯了可以按「復原上一步」。`)) return;
+  }
+  showPlateMsg(true, "匯入中...");
+  try {
+    const r = await fetch("/api/plates/import", {
+      method: "POST",
+      headers: { "X-Filename": encodeURIComponent(filename), "X-Target": target, "X-Mode": mode },
+      body,
+    });
+    const d = await r.json();
+    if (!d.ok) { showPlateMsg(false, escHtml(d.error || "匯入失敗")); return; }
+    let msg = `讀到 <b>${d.found.toLocaleString()}</b> 筆車牌，${mode === "replace" ? "已取代" : "已加入"}：`;
+    for (const t of Object.keys(d.lists)) {
+      const x = d.lists[t];
+      msg += `<br>${LIST_NAMES[t]}：新增 <b>${x.added.toLocaleString()}</b> 筆，${mode === "replace"
+        ? `移除舊的 ${x.removed.toLocaleString()} 筆` : `重複跳過 ${x.duplicate.toLocaleString()} 筆`}，現在共 <b>${x.total.toLocaleString()}</b> 筆。`;
+    }
+    msg += d.running ? `<br>下一輪${d.next_at ? `（${d.next_at}）` : ""}開始用新名單。` : `<br>按「啟動」就會用新名單。`;
+    showPlateMsg(true, msg);
+    document.getElementById("plateImportText").value = "";
+    refreshImported();
+  } catch (e) {
+    showPlateMsg(false, "匯入失敗：" + escHtml(e));
+  }
+}
+
+function importPlateText() {
+  const text = document.getElementById("plateImportText").value.trim();
+  if (!text) { showPlateMsg(false, "請先貼上車牌"); return; }
+  sendPlateImport("pasted.txt", new TextEncoder().encode(text));
+}
+
+async function importPlateFile(input) {
+  const f = input.files && input.files[0];
+  input.value = "";
+  if (!f) return;
+  sendPlateImport(f.name, await f.arrayBuffer());
+}
+
+function exportPlates() {
+  window.location.href = `/api/plates/export?list=${plateTarget}`;
+}
+
+function resetLists() {
+  const target = plateTarget, name = targetLabel(target);
+  if (target === "fortune88") {
+    if (!confirm(`確定要清空 ${name} 名單？\n按錯了可以按「復原上一步」。`)) return;
+    postLists("/api/plates/reset", { "X-Target": target }, `${name} 名單已清空。`);
+    return;
+  }
+  if (!confirm(`確定要把 ${name} 名單回到原始 DBF 名單？\n從網頁匯入的車牌會拿掉。按錯了可以按「復原上一步」。`)) return;
+  postLists("/api/plates/reset", { "X-Target": target }, `${name} 已回到原始名單。`);
+}
+
+function undoLists() {
+  if (!confirm("確定要復原上一步？名單會退回上一次變動之前。")) return;
+  postLists("/api/plates/undo", {}, "已復原上一步。再按一次可以取消復原。");
+}
+
+async function openQuota() {
+  document.getElementById("quotaModal").classList.add("open");
+  try {
+    const r = await fetch("/api/quota");
+    const q = await r.json();
+    const ring = document.getElementById("quotaRing");
+    const circum = 97.4;
+    if (!q.configured) {
+      document.getElementById("quotaNotConfigured").style.display = "block";
+      document.getElementById("quotaPct").textContent = "--";
+      document.getElementById("quotaRemaining").textContent = "未設定";
+      document.getElementById("quotaRemaining").style.color = "var(--text-muted)";
+      document.getElementById("quotaTotal").textContent = "未設定";
+      document.getElementById("quotaUsed").textContent = fmtBytes(q.used_bytes);
+      document.getElementById("quotaDaily").textContent = q.daily_avg_mb + " MB/天";
+      document.getElementById("quotaDaysLeft").textContent = "--";
+      document.getElementById("quotaCycleStart").textContent = q.cycle_start || "--";
+      ring.style.strokeDashoffset = circum;
+      ring.style.stroke = "var(--text-muted)";
+    } else {
+      document.getElementById("quotaNotConfigured").style.display = "none";
+      const pct = q.pct_used;
+      document.getElementById("quotaPct").textContent = pct.toFixed(1) + "%";
+      document.getElementById("quotaRemaining").textContent = q.remaining_gb.toFixed(2) + " GB";
+      const color = pct > 90 ? "var(--accent)" : pct > 70 ? "var(--warn,#eab308)" : "var(--success)";
+      document.getElementById("quotaRemaining").style.color = color;
+      ring.style.stroke = color;
+      ring.style.strokeDashoffset = circum - (circum * Math.min(pct, 100) / 100);
+      document.getElementById("quotaTotal").textContent = q.quota_gb + " GB";
+      document.getElementById("quotaUsed").textContent = q.used_gb.toFixed(3) + " GB";
+      document.getElementById("quotaDaily").textContent = q.daily_avg_mb + " MB/天";
+      document.getElementById("quotaDaysLeft").textContent = q.est_days_left >= 999 ? "充裕" : q.est_days_left + " 天";
+      document.getElementById("quotaCycleStart").textContent = q.cycle_start || "--";
+      document.getElementById("quotaInput").value = q.quota_gb;
+      document.getElementById("quotaResetDay").value = q.reset_day;
+    }
+    document.getElementById("quotaAllTime").textContent = fmtBytes(q.total_bytes_all_time);
+  } catch(e) { console.error("quota fetch error", e); }
+}
+function fmtBytes(b) {
+  if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + " MB";
+  return (b / 1073741824).toFixed(2) + " GB";
+}
+async function saveQuota() {
+  const gb = parseFloat(document.getElementById("quotaInput").value) || 0;
+  const day = parseInt(document.getElementById("quotaResetDay").value) || 1;
+  await fetch("/api/quota", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ proxy_quota_gb: gb, quota_reset_day: day })
+  });
+  openQuota();
+}
+async function resetQuotaCycle() {
+  if (!confirm("確定要手動重置計費週期？已用量會從零開始計算。")) return;
+  await fetch("/api/quota", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ reset_cycle: true })
+  });
+  openQuota();
+}
+
+async function checkUpdate() {
+  try {
+    const r = await fetch("/api/update/check");
+    const d = await r.json();
+    if (!d.configured) {
+      alert(`目前版本：v${d.current_version}\n\n尚未設定 GitHub 更新來源。`);
+      return;
+    }
+    if (d.has_update && d.download_url) {
+      if (confirm(`發現新版本 v${d.latest_version}（目前 v${d.current_version}）\n\n${d.release_notes || ""}\n\n是否立即下載並自動更新重啟？\n（您的代理設定、黑名單與機台設定將自動保留）`)) {
+        const ir = await fetch("/api/update/install", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ download_url: d.download_url }),
+        });
+        const idata = await ir.json();
+        alert(idata.ok ? idata.message : (idata.error || "更新失敗"));
+      }
+    } else {
+      alert(d.message || `目前已是最新版本 v${d.current_version}`);
+    }
+  } catch (e) {
+    alert("檢查更新失敗：" + e);
+  }
+}
+
+(async function initInfo() {
+  try {
+    const d = await (await fetch("/api/info")).json();
+    if (d.version) document.getElementById("verTag").textContent = `v${d.version}`;
+    renderListCounts(d.list_counts);
+    document.getElementById("dbfInfo").title = `原始名單檔：${d.dbf_name}`;
+    document.getElementById("proxyInfo").textContent = d.has_proxy ? d.proxy_name : "本機直連";
+    if (d.hw_spec) {
+      const tag = d.hw_spec.is_win7 ? "Win7 省資源模式" : `${d.hw_spec.ram_gb}GB RAM`;
+      document.getElementById("hwInfo").textContent = `${d.hostname || "本機"} · ${tag} (建議 ${d.hw_spec.recommended_users} 開)`;
+    }
+    if (d.preferred_users) {
+      usersCount = d.preferred_users;
+      document.getElementById("usersSlider").value = usersCount;
+      onUsersChange();
+    }
+    if (d.machine_slot) machineSlot = d.machine_slot;
+    if (d.low_ram_idle !== undefined) lowRamIdle = !!d.low_ram_idle;
+    pairSet = !!d.pair_set;
+    renderMachineUI();
+
+    initSavedQueries = d.saved_queries || 0;
+    initSavedFound = d.saved_found || 0;
+    initSavedBytes = d.saved_bytes || 0;
+    document.getElementById("histQueries").textContent = initSavedQueries.toLocaleString();
+    document.getElementById("histSub").textContent = `累計查獲 ${initSavedFound} 台`;
+  } catch {}
+})();
+
+function pollSlowly() {
+  return document.hidden || ((!isScanActive || isWaitingLoop) && (!isPbActive || isPbWaiting) && !isF88Active);
+}
+async function loopState() {
+  await pollState();
+  const idle = pollSlowly();
+  setTimeout(loopState, idle ? 1600 : 500);
+}
+async function loopPlates() {
+  if (isScanActive || isPbActive || isF88Active || plateVer === 0) await pollPlates();
+  const idle = pollSlowly();
+  setTimeout(loopPlates, idle ? 2000 : 700);
+}
+applyCoresExpanded();
+setTab(currentTab);
+loopState();
+loopPlates();
+</script>
+</body>
+</html>
