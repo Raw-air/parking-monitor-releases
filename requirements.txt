@@ -1,0 +1,4 @@
+httpx[socks]>=0.24
+beautifulsoup4>=4.11
+patchright>=1.40
+cryptography>=39
