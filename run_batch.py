@@ -42,6 +42,7 @@ from discord_notifier import (
     send_parkboss_alert, send_parkboss_single_alert, send_parkboss_cycle_done,
     send_fortune88_alert, send_fortune88_cycle_done,
     send_luckyparking_alert, send_luckyparking_cycle_done,
+    send_govparking_alert, send_govparking_cycle_done,
 )
 from firebase_sync import init_sync, get_sync, shutdown_sync
 
@@ -1035,6 +1036,114 @@ async def run_luckyparking_cycle(
             pass
 
 
+async def run_govparking_cycle(
+    plates: list[str],
+    cycle: int = 1,
+    emit_panel_progress: bool = True,
+) -> dict:
+    """執行一次雙北路邊停車費批次查詢（政府公開 API，免驗證）。"""
+    from govparking import batch_query, save_report
+
+    total = len(plates)
+
+    logger.info("=" * 60)
+    logger.info(f"開始雙北停車費查詢: {total} 筆車牌（台北市 + 新北市）")
+    logger.info("=" * 60)
+
+    if emit_panel_progress:
+        import json as _json
+        print(f"[GP_PLATES] {_json.dumps(plates, ensure_ascii=False)}", flush=True)
+
+    found_count = 0
+    error_count = 0
+    alert_tasks: list[asyncio.Task] = []
+
+    async def _notify_gp(r):
+        try:
+            await asyncio.to_thread(send_govparking_alert, r)
+            logger.info(f"  [GP] 已即時推送 {r.plate} 到 Discord")
+        except Exception as e:
+            logger.warning(f"  [GP] Discord 推送失敗 ({r.plate}): {e}")
+
+    def on_result(done: int, tot: int, qps: float, r):
+        nonlocal found_count, error_count
+        ts = datetime.now().strftime("%H:%M:%S")
+        pct = done * 100 // max(tot, 1)
+
+        if not r.success:
+            error_count += 1
+            line = f"[{ts}] [{done}/{tot} {pct}%] {r.plate:10s} X FAIL: {r.error[:50]}"
+        elif r.found:
+            found_count += 1
+            cities = "、".join(r.cities)
+            line = f"[{ts}] [{done}/{tot} {pct}%] {r.plate:10s} >>> FOUND! {len(r.bills)} 筆 ${r.total_amount:,} ({cities})"
+            alert_tasks.append(asyncio.create_task(_notify_gp(r)))
+        else:
+            line = f"[{ts}] [{done}/{tot} {pct}%] {r.plate:10s} -- not found"
+            if not emit_panel_progress:
+                line = None
+
+        if line:
+            print(f"  {line}", flush=True)
+
+        if emit_panel_progress:
+            print(f"[GP_PROG] {done} {tot} {qps:.3f} {error_count} {found_count}", flush=True)
+
+    try:
+        results, stats = await batch_query(
+            plates,
+            on_result=on_result,
+        )
+
+        report_path = save_report(results)
+        elapsed = stats["elapsed"]
+        qps = stats["qps"]
+
+        logger.info("=" * 60)
+        logger.info(f"雙北停車費查詢完成!")
+        logger.info(f"  總筆數: {total}")
+        logger.info(f"  命中: {found_count} 台")
+        logger.info(f"  失敗: {stats['errors']} 筆")
+        logger.info(f"  耗時: {elapsed:.0f} 秒 ({elapsed/60:.1f} 分鐘) | 速度 {qps:.2f} 筆/秒")
+        if report_path:
+            logger.info(f"  報表: {report_path}")
+        logger.info("=" * 60)
+
+        if alert_tasks:
+            await asyncio.gather(*alert_tasks, return_exceptions=True)
+
+        try:
+            record_stability(
+                platform="GovParking",
+                cycle=cycle,
+                total=total,
+                errors=stats["errors"],
+                blocks=0,
+                challenges_cleared=0,
+                workers_alive=1,
+                workers_total=1,
+                found=found_count,
+                elapsed=elapsed,
+                qps=qps,
+            )
+        except Exception as e:
+            logger.warning(f"寫入雙北停車費穩定度紀錄失敗: {e}")
+
+        if found_count > 0:
+            send_govparking_cycle_done(total, found_count, stats["errors"], elapsed, qps)
+
+        return {
+            "total": total,
+            "found": found_count,
+            "errors": stats["errors"],
+            "elapsed": elapsed,
+        }
+    except Exception as e:
+        logger.error(f"雙北停車費查詢失敗: {e}", exc_info=True)
+        send_error_notice(f"雙北停車費查詢失敗: {e}")
+        return {"total": total, "found": 0, "errors": total, "elapsed": 0}
+
+
 async def scheduler(
     interval_minutes: int = 30,
     num_users: int = 12,
@@ -1126,6 +1235,26 @@ async def scheduler(
             logger.info(f"\n{'━' * 60}")
             logger.info(f"第 {cycle} 輪查詢 [{mode.upper()}] | {now}")
             logger.info(f"{'━' * 60}")
+
+            # 雙北停車費獨立模式：純 GET 免驗證，超輕量
+            if mode == "govparking":
+                gp_plates = load_pool(Path(dbf_path) if dbf_path else DEFAULT_DBF, target="govparking")
+                if not gp_plates:
+                    logger.warning("雙北停車費名單是空的，請先到「名單管理」匯入車牌，跳過此輪")
+                    if run_once:
+                        break
+                    await asyncio.sleep(interval_minutes * 60)
+                    continue
+                cycle_start = time.time()
+                await run_govparking_cycle(gp_plates, cycle=cycle)
+                if run_once:
+                    break
+                wait = interval_minutes * 60 - (time.time() - cycle_start)
+                if wait > 0:
+                    next_at = datetime.fromtimestamp(time.time() + wait).strftime("%H:%M:%S")
+                    logger.info(f"\n下一輪將於 {next_at} 開始（{wait / 60:.1f} 分鐘後）")
+                    await asyncio.sleep(wait)
+                continue
 
             # Lucky Parking 獨立模式：用 patchright 無頭瀏覽器解 Turnstile 後查 API
             if mode == "luckyparking":
@@ -1335,6 +1464,11 @@ async def scheduler(
             await lp_close_http()
         except Exception:
             pass
+        try:
+            from govparking import close_shared_client as gp_close
+            await gp_close()
+        except Exception:
+            pass
         await shutdown_sync()
 
 
@@ -1380,7 +1514,7 @@ def main():
         help="超穩慢速模式：每 IP 每 4-6 秒查 1 筆，搭配 10-20 顆 IP 最不容易被封鎖",
     )
     parser.add_argument(
-        "--mode", choices=["utaggo", "parkboss", "both", "fortune88", "luckyparking"], default="utaggo",
+        "--mode", choices=["utaggo", "parkboss", "both", "fortune88", "luckyparking", "govparking"], default="utaggo",
         help="查詢平台: utaggo=僅uTagGo, parkboss=僅停車我最大, both=兩者同時查, fortune88=僅台灣聯通",
     )
     parser.add_argument(

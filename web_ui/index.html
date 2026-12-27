@@ -251,10 +251,14 @@
   .btn-lp:hover:not(:disabled) { background: linear-gradient(180deg, #6ee7b7 0%, #34d399 100%); }
   .btn-lp-stop { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: #10b981; }
   .btn-lp-stop:hover:not(:disabled) { background: #10b981; color: #fff; }
+  .btn-gp { background: linear-gradient(180deg, #a78bfa 0%, #8b5cf6 55%, #7c3aed 100%); color: #fff; }
+  .btn-gp:hover:not(:disabled) { background: linear-gradient(180deg, #c4b5fd 0%, #a78bfa 100%); }
+  .btn-gp-stop { background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-color: #8b5cf6; }
+  .btn-gp-stop:hover:not(:disabled) { background: #8b5cf6; color: #fff; }
 
   /* ── 平台分頁：每個平台各自一頁，不混在一起 ── */
   .plat-tabs {
-    flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
     padding: 8px 12px; background: var(--bg-surface); border-bottom: 1px solid var(--border);
   }
   .plat-tab {
@@ -273,6 +277,7 @@
   .plat-tab[data-tab="parkboss"] { --t-color: #19d3ff; }
   .plat-tab[data-tab="fortune88"] { --t-color: #3b82f6; }
   .plat-tab[data-tab="luckyparking"] { --t-color: #10b981; }
+  .plat-tab[data-tab="govparking"] { --t-color: #8b5cf6; }
   .pt-mark { width: 5px; height: 26px; background: var(--t-color); transform: skewX(-18deg); flex-shrink: 0; opacity: 0.35; }
   .plat-tab.active .pt-mark { opacity: 1; box-shadow: 0 0 10px var(--t-color); }
   .pt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
@@ -298,12 +303,15 @@
   body[data-tab="fortune88"] .not-f88 { display: none !important; }
   body:not([data-tab="luckyparking"]) .only-lp,
   body[data-tab="luckyparking"] .not-lp { display: none !important; }
+  body:not([data-tab="govparking"]) .only-gp,
+  body[data-tab="govparking"] .not-gp { display: none !important; }
 
   /* 執行紀錄依分頁分開顯示（sys 是共用訊息） */
   body[data-tab="utaggo"] #logBody .ll:not([data-src="utaggo"]):not([data-src="sys"]),
   body[data-tab="parkboss"] #logBody .ll:not([data-src="parkboss"]):not([data-src="sys"]),
   body[data-tab="fortune88"] #logBody .ll:not([data-src="fortune88"]):not([data-src="sys"]),
   body[data-tab="luckyparking"] #logBody .ll:not([data-src="luckyparking"]):not([data-src="sys"]) { display: none !important; }
+  body[data-tab="govparking"] #logBody .ll:not([data-src="govparking"]):not([data-src="sys"]) { display: none !important; }
   .btn-secondary { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--border); }
   .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-strong); }
   .btn-secondary.active-toggle { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-border); }
@@ -418,6 +426,7 @@
   .gauge-card.g-pb { --g-color: #19d3ff; }
   .gauge-card.g-f88 { --g-color: #3b82f6; }
   .gauge-card.g-lp { --g-color: #10b981; }
+  .gauge-card.g-gp { --g-color: #8b5cf6; }
   .gauge-card::before {
     content: ""; position: absolute; left: 0; top: 0; width: 46%; height: 2px;
     background: linear-gradient(90deg, var(--g-color), transparent);
@@ -850,6 +859,14 @@
       </span>
       <span id="ptDotLp" class="dot"></span>
     </button>
+    <button class="plat-tab" data-tab="govparking" onclick="setTab('govparking')">
+      <span class="pt-mark"></span>
+      <span class="pt-text">
+        <span class="pt-name">雙北停車費</span>
+        <span id="ptSubGp" class="pt-sub">名單 -- 筆 · 未啟動</span>
+      </span>
+      <span id="ptDotGp" class="dot"></span>
+    </button>
   </nav>
 
   <div class="workspace">
@@ -892,6 +909,9 @@
         <button id="btnLp" class="btn btn-lp only-lp" onclick="toggleScan('luckyparking')" title="啟動或停止 Lucky Parking 停車場查詢（中和國小地下停車場）">
           <span>啟動 Lucky Parking</span>
         </button>
+        <button id="btnGp" class="btn btn-gp only-gp" onclick="toggleScan('govparking')" title="啟動或停止雙北路邊停車費查詢（政府公開 API，免代理）">
+          <span>啟動 雙北停車費</span>
+        </button>
 
         <button class="btn btn-secondary btn-list" onclick="openPlates()" title="匯入／匯出這個平台的車牌名單（只影響這一頁）">
           <svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M4 17v3h16v-3"></path></svg>
@@ -902,6 +922,7 @@
         <span class="ab-desc only-pb">每天 <b>17:00、00:00</b> 資料更新後查一遍，找<b>北部 7 縣市當日</b>的路邊停車單。</span>
         <span class="ab-desc only-f88">每 <b>30 分鐘</b>一輪，查名單上的車是否停在台灣聯通 <b>396 個停車場</b>（不需代理 IP，名單上限 <b>40 筆</b>）。</span>
         <span class="ab-desc only-lp">每 <b>30 分鐘</b>一輪，查名單上的車是否停在 <b>Lucky Parking 中和國小地下停車場</b>（每筆間隔 8 秒模擬真人，不會被限流）。</span>
+        <span class="ab-desc only-gp">每 <b>30 分鐘</b>一輪，查名單上的車在 <b>台北市＋新北市</b> 有沒有未繳路邊停車費（政府公開 API，免代理 IP，每秒 1 筆）。</span>
 
         <!-- uTagGo 專屬：機台、配對碼、並行數 -->
         <div class="tb-group only-ut">
@@ -980,6 +1001,20 @@
             <div><span>已完成</span><strong><span id="lpDone">0</span> <small>/ <span id="lpTotal">--</span></small></strong></div>
             <div><span>預估剩餘</span><strong id="lpEta">--</strong></div>
             <div><span>第幾輪</span><strong id="lpCycle">--</strong></div>
+          </div>
+        </div>
+
+        <!-- 雙北停車費速度表 -->
+        <div class="gauge-card g-gp only-gp">
+          <div class="gauge-hdr">
+            <span class="g-title"><i class="g-mark"></i>雙北停車費速度表</span>
+            <span class="g-peak">峰值 <b id="gpPeak">0.00</b> /s</span>
+          </div>
+          <svg id="gaugeGP" class="gauge-svg" viewBox="0 0 300 260"></svg>
+          <div class="gauge-foot">
+            <div><span>已完成</span><strong><span id="gpDone">0</span> <small>/ <span id="gpTotal">--</span></small></strong></div>
+            <div><span>預估剩餘</span><strong id="gpEta">--</strong></div>
+            <div><span>第幾輪</span><strong id="gpCycle">--</strong></div>
           </div>
         </div>
 
@@ -1074,6 +1109,28 @@
             <div class="kpi-lbl"><span>查詢場站</span></div>
             <div class="kpi-val" style="font-size:24px">中和國小</div>
             <div class="kpi-sub">Lucky Parking · 每 30 分鐘一輪</div>
+          </div>
+        </div>
+
+        <!-- 雙北停車費統計卡 -->
+        <div class="kpi-quad only-gp">
+          <div id="gpHitCard" class="kpi-card">
+            <div class="kpi-lbl"><span>有未繳車輛</span><span style="color:var(--danger)">🚨</span></div>
+            <div id="gpFound" class="kpi-val" style="color:var(--danger)">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>成功率</span></div>
+            <div id="gpRate" class="kpi-val">100%</div>
+            <div id="gpErrors" class="kpi-sub">失敗 0 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>雙北停車費名單</span><span style="color:#8b5cf6">●</span></div>
+            <div id="gpKpiList" class="kpi-val">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-lbl"><span>查詢範圍</span></div>
+            <div class="kpi-val" style="font-size:20px">台北＋新北</div>
+            <div class="kpi-sub">政府公開 API · 免代理 IP</div>
           </div>
         </div>
       </section>
@@ -1182,6 +1239,7 @@
             <option value="parkboss">← 匯入路邊停車名單</option>
             <option value="fortune88">← 匯入台灣聯通名單</option>
             <option value="luckyparking">← 匯入 Lucky Parking 名單</option>
+            <option value="govparking">← 匯入雙北停車費名單</option>
           </select>
           <button class="btn btn-secondary" style="height:32px;padding:0 14px;font-size:12px" onclick="exportPlates()">匯出這份名單 (CSV)</button>
         </div>
@@ -1302,6 +1360,11 @@
               <span id="lpRepRate" class="rep-rate" style="color:#10b981">--</span>
             </div>
             <div id="lpRepMeta" style="font-size:11.5px;color:var(--text-secondary);margin-top:5px">尚無歷史紀錄</div>
+            <div class="rep-block" style="margin-top:14px">
+              <strong style="color:#8b5cf6">雙北停車費</strong>
+              <span id="gpRepRate" class="rep-rate" style="color:#8b5cf6">--</span>
+            </div>
+            <div id="gpRepMeta" style="font-size:11.5px;color:var(--text-secondary);margin-top:5px">尚無歷史紀錄</div>
           </div>
         </div>
         <div class="table-wrap">
@@ -1340,7 +1403,8 @@ let isPbActive = false;
 let isPbWaiting = false;
 let isF88Active = false;
 let isLpActive = false;
-const TABS = ["utaggo", "parkboss", "fortune88", "luckyparking"];
+let isGpActive = false;
+const TABS = ["utaggo", "parkboss", "fortune88", "luckyparking", "govparking"];
 // 目前在哪個平台分頁；左側車牌清單、執行紀錄、名單管理都跟著它
 let currentTab = TABS.includes(localStorage.getItem("pkm_tab")) ? localStorage.getItem("pkm_tab") : "utaggo";
 let plateView = currentTab;
@@ -1489,6 +1553,7 @@ const gauges = {
   pb: buildSpeedGauge("gaugePB", "pb", "PARKBOSS", "#2563ff", "#19d3ff"),
   f88: buildSpeedGauge("gaugeF88", "f88", "TAIWAN PARKING", "#1d4ed8", "#60a5fa"),
   lp: buildSpeedGauge("gaugeLP", "lp", "LUCKY PARKING", "#059669", "#34d399"),
+  gp: buildSpeedGauge("gaugeGP", "gp", "GOV PARKING", "#7c3aed", "#a78bfa"),
 };
 
 function drawGauge(g) {
@@ -1637,8 +1702,8 @@ async function trimRamNow() {
 }
 
 async function toggleScan(which) {
-  const active = { utaggo: isScanActive, parkboss: isPbActive, fortune88: isF88Active, luckyparking: isLpActive }[which];
-  const btn = document.getElementById({ utaggo: "btnUt", parkboss: "btnPb", fortune88: "btnF88", luckyparking: "btnLp" }[which]);
+  const active = { utaggo: isScanActive, parkboss: isPbActive, fortune88: isF88Active, luckyparking: isLpActive, govparking: isGpActive }[which];
+  const btn = document.getElementById({ utaggo: "btnUt", parkboss: "btnPb", fortune88: "btnF88", luckyparking: "btnLp", govparking: "btnGp" }[which]);
   btn.disabled = true;
   try {
     if (active) {
@@ -1648,11 +1713,12 @@ async function toggleScan(which) {
         body: JSON.stringify({ target: which }),
       });
     } else {
-      if (!isScanActive && !isPbActive && !isF88Active && !isLpActive) document.getElementById("logBody").innerHTML = "";
+      if (!isScanActive && !isPbActive && !isF88Active && !isLpActive && !isGpActive) document.getElementById("logBody").innerHTML = "";
       document.getElementById("plateDrawer").classList.remove("collapsed");
       if (which === "parkboss") await startParkboss();
       else if (which === "fortune88") await startFortune88();
       else if (which === "luckyparking") await startLuckyParking();
+      else if (which === "govparking") await startGovParking();
       else await startScan();
     }
     await pollState();
@@ -1709,6 +1775,20 @@ async function startLuckyParking() {
   if (!d.ok) {
     alert(d.error || "啟動失敗");
     if (d.need_plates) openPlates("luckyparking");
+  }
+}
+
+async function startGovParking() {
+  gauges.gp.peak = 0;
+  document.getElementById("gpPeak").textContent = "0.00";
+  const d = await (await fetch("/api/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target: "govparking" }),
+  })).json();
+  if (!d.ok) {
+    alert(d.error || "啟動失敗");
+    if (d.need_plates) openPlates("govparking");
   }
 }
 
@@ -2155,6 +2235,7 @@ async function pollState() {
     isPbWaiting = !!(s.pb_running && s.pb_waiting);
     isF88Active = !!s.f88_running;
     isLpActive = !!s.lp_running;
+    isGpActive = !!s.gp_running;
     const allDead = !!s.all_dead;
     const pb = s.pb || { done: 0, total: 0, pct: 0, qps: 0, eta_text: "--", found: 0 };
     // worker 全死或沒在跑 → 速度表歸零，不顯示衰減中的假速度
@@ -2199,6 +2280,9 @@ async function pollState() {
     const lpBtn = document.getElementById("btnLp");
     lpBtn.className = `btn ${s.lp_running ? "btn-lp-stop" : "btn-lp"} only-lp`;
     lpBtn.firstElementChild.textContent = `${s.lp_running ? "停止" : "啟動"} Lucky Parking`;
+    const gpBtn = document.getElementById("btnGp");
+    gpBtn.className = `btn ${s.gp_running ? "btn-gp-stop" : "btn-gp"} only-gp`;
+    gpBtn.firstElementChild.textContent = `${s.gp_running ? "停止" : "啟動"} 雙北停車費`;
 
     // 台灣聯通：速度表 + 統計卡
     const f88 = s.f88 || { done: 0, total: 0, pct: 0, qps: 0, errors: 0, found: 0, cycle: 0, eta_text: "--" };
@@ -2234,6 +2318,23 @@ async function pollState() {
       ? `${Math.max(0, (lp.done - lp.errors) * 100 / lp.done).toFixed(1)}%` : "100%";
     document.getElementById("lpErrors").textContent = `失敗 ${lp.errors} 筆`;
 
+    // 雙北停車費：速度表 + 統計卡
+    const gp = s.gp || { done: 0, total: 0, pct: 0, qps: 0, errors: 0, found: 0, cycle: 0, eta_text: "--" };
+    setGauge(gauges.gp, s.gp_running ? gp.qps : 0, (s.gp_running || gp.done > 0) ? gp.pct : 0, gp.done, gp.total);
+    if (gp.qps > gauges.gp.peak) {
+      gauges.gp.peak = gp.qps;
+      document.getElementById("gpPeak").textContent = gp.qps.toFixed(2);
+    }
+    document.getElementById("gpDone").textContent = gp.done.toLocaleString();
+    document.getElementById("gpTotal").textContent = (gp.total || listCounts.govparking || 0).toLocaleString();
+    document.getElementById("gpEta").textContent = gp.eta_text;
+    document.getElementById("gpCycle").textContent = gp.cycle ? `第 ${gp.cycle} 輪` : "--";
+    document.getElementById("gpFound").textContent = gp.found;
+    document.getElementById("gpHitCard").classList.toggle("alert-hit", gp.found > 0);
+    document.getElementById("gpRate").textContent = gp.done > 0
+      ? `${Math.max(0, (gp.done - gp.errors) * 100 / gp.done).toFixed(1)}%` : "100%";
+    document.getElementById("gpErrors").textContent = `失敗 ${gp.errors} 筆`;
+
     // 路邊停車統計卡
     document.getElementById("pbKpiFound").textContent = pb.found;
     document.getElementById("pbHitCard").classList.toggle("alert-hit", pb.found > 0);
@@ -2244,7 +2345,7 @@ async function pollState() {
     document.getElementById("usersSlider").disabled = s.running;
     document.getElementById("btnMinus").disabled = s.running;
     document.getElementById("btnPlus").disabled = s.running;
-    document.getElementById("btnHandover").style.display = (s.running || s.pb_running || s.f88_running || s.lp_running) ? "inline-flex" : "none";
+    document.getElementById("btnHandover").style.display = (s.running || s.pb_running || s.f88_running || s.lp_running || s.gp_running) ? "inline-flex" : "none";
 
     slotDetected = !!(s.hosts && s.hosts.sync_on);
     syncOffReason = (s.hosts && s.hosts.sync_off) || "";
@@ -2300,11 +2401,18 @@ async function pollState() {
       else if (lp.total > 0) { lpLed = "live"; lpTxt = `查詢中 ${lp.done}/${lp.total}`; }
       else { lpLed = "boot"; lpTxt = "啟動瀏覽器中..."; }
     }
+    let gpTxt = "未啟動", gpLed = "";
+    if (s.gp_running) {
+      if (gp.waiting) { gpLed = "wait"; gpTxt = gp.eta_text.replace("下輪", "待命，下輪"); }
+      else if (gp.total > 0) { gpLed = "live"; gpTxt = `查詢中 ${gp.done}/${gp.total}`; }
+      else { gpLed = "boot"; gpTxt = "啟動中..."; }
+    }
     const tabStatus = [
       ["Ut", utLed, utTxt, listCounts.utaggo, s.found],
       ["Pb", pbLed, pbTxt, listCounts.parkboss, pb.found],
       ["F88", f88Led, f88Txt, listCounts.fortune88, f88.found],
       ["Lp", lpLed, lpTxt, listCounts.luckyparking, lp.found],
+      ["Gp", gpLed, gpTxt, listCounts.govparking, gp.found],
     ];
     for (const [k, ledCls, txt, n, hits] of tabStatus) {
       document.getElementById(`ptDot${k}`).className = `dot ${ledCls}`;
@@ -2319,6 +2427,7 @@ async function pollState() {
       parkboss: `路邊 這次更新 ${pbShown.toLocaleString()} 筆`,
       fortune88: `聯通 本輪 ${(f88.total || listCounts.fortune88 || 0).toLocaleString()} 筆`,
       luckyparking: `LP 本輪 ${(lp.total || listCounts.luckyparking || 0).toLocaleString()} 筆`,
+      govparking: `雙北 本輪 ${(gp.total || listCounts.govparking || 0).toLocaleString()} 筆`,
     }[plateView];
     document.getElementById("drawerTitle").textContent = drawerTitle;
     document.getElementById("tDone").textContent = s.done.toLocaleString();
@@ -2385,6 +2494,10 @@ async function openReport() {
       document.getElementById("lpRepRate").textContent = `${d.luckyparking.avg_rate}%`;
       document.getElementById("lpRepMeta").textContent = `累計 ${d.luckyparking.cycles} 輪 · 查詢 ${d.luckyparking.total_queries.toLocaleString()} 筆 · 命中 ${d.luckyparking.total_found} 台`;
     }
+    if (d.govparking) {
+      document.getElementById("gpRepRate").textContent = `${d.govparking.avg_rate}%`;
+      document.getElementById("gpRepMeta").textContent = `累計 ${d.govparking.cycles} 輪 · 查詢 ${d.govparking.total_queries.toLocaleString()} 筆 · 命中 ${d.govparking.total_found} 台`;
+    }
     const tb = document.getElementById("repBody");
     tb.innerHTML = (d.rows || []).map(x => `<tr>
       <td>${x["時間"]||""}</td><td>${x["平台"]||""}</td><td>${x["輪次"]||""}</td>
@@ -2422,27 +2535,29 @@ function escHtml(t) {
   return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-const LIST_NAMES = { utaggo: "uTagGo", parkboss: "路邊停車", fortune88: "台灣聯通", luckyparking: "Lucky Parking" };
+const LIST_NAMES = { utaggo: "uTagGo", parkboss: "路邊停車", fortune88: "台灣聯通", luckyparking: "Lucky Parking", govparking: "雙北停車費" };
 const LIST_INFO = {
   utaggo: "這份名單只給 <b>uTagGo</b> 用。每輪最多查 2,000 筆，名單更多時每輪隨機抽，新匯入的車牌排最前面先查。",
   parkboss: "這份名單只給 <b>路邊停車</b> 用。每次資料更新（17:00、00:00）最多查 5,000 筆，超過的下次更新接著查。",
   fortune88: "這份名單只給 <b>台灣聯通</b> 用，跟其他平台完全分開。每 30 分鐘把整份名單查一遍，<b style='color:var(--warning)'>上限 40 筆</b>（每台車要查 396 個停車場，太多台 30 分鐘跑不完）。",
   luckyparking: "這份名單只給 <b>Lucky Parking</b> 用（中和國小地下停車場）。每 30 分鐘查一輪，每筆間隔 8 秒模擬真人操作，不需代理 IP。被限流會自動等待再重試。",
+  govparking: "這份名單只給 <b>雙北停車費</b> 用。查台北市＋新北市政府公開 API，每 30 分鐘一輪。不需代理 IP、不需驗證碼，每秒 1 筆。",
 };
 // 名單管理視窗目前在管哪一份名單（開啟時跟著目前分頁）
 let plateTarget = "utaggo";
 
 function renderListCounts(c) {
   if (!c) return;
-  listCounts = { utaggo: c.utaggo || 0, parkboss: c.parkboss || 0, fortune88: c.fortune88 || 0, luckyparking: c.luckyparking || 0 };
-  const { utaggo: ut, parkboss: pb, fortune88: f, luckyparking: lp } = listCounts;
+  listCounts = { utaggo: c.utaggo || 0, parkboss: c.parkboss || 0, fortune88: c.fortune88 || 0, luckyparking: c.luckyparking || 0, govparking: c.govparking || 0 };
+  const { utaggo: ut, parkboss: pb, fortune88: f, luckyparking: lp, govparking: gp } = listCounts;
   document.getElementById("dbfInfo").textContent =
-    `uTagGo ${ut.toLocaleString()} 筆 · 路邊 ${pb.toLocaleString()} 筆 · 聯通 ${f.toLocaleString()} 筆 · LP ${lp.toLocaleString()} 筆`;
+    `uTagGo ${ut.toLocaleString()} 筆 · 路邊 ${pb.toLocaleString()} 筆 · 聯通 ${f.toLocaleString()} 筆 · LP ${lp.toLocaleString()} 筆 · 雙北 ${gp.toLocaleString()} 筆`;
   document.getElementById("utList").textContent = `名單 ${ut.toLocaleString()} 筆`;
   document.getElementById("pbList").textContent = `名單 ${pb.toLocaleString()} 筆`;
   document.getElementById("pbKpiList").textContent = pb.toLocaleString();
   document.getElementById("f88KpiList").textContent = f.toLocaleString();
   document.getElementById("lpKpiList").textContent = lp.toLocaleString();
+  document.getElementById("gpKpiList").textContent = gp.toLocaleString();
   document.getElementById("abListCount").textContent = (listCounts[currentTab] || 0).toLocaleString();
 }
 
@@ -2711,7 +2826,7 @@ async function checkUpdate() {
 })();
 
 function pollSlowly() {
-  return document.hidden || ((!isScanActive || isWaitingLoop) && (!isPbActive || isPbWaiting) && !isF88Active && !isLpActive);
+  return document.hidden || ((!isScanActive || isWaitingLoop) && (!isPbActive || isPbWaiting) && !isF88Active && !isLpActive && !isGpActive);
 }
 async function loopState() {
   await pollState();
@@ -2719,7 +2834,7 @@ async function loopState() {
   setTimeout(loopState, idle ? 1600 : 500);
 }
 async function loopPlates() {
-  if (isScanActive || isPbActive || isF88Active || isLpActive || plateVer === 0) await pollPlates();
+  if (isScanActive || isPbActive || isF88Active || isLpActive || isGpActive || plateVer === 0) await pollPlates();
   const idle = pollSlowly();
   setTimeout(loopPlates, idle ? 2000 : 700);
 }

@@ -129,6 +129,21 @@ class MonitorController:
         self._lp_ver = 0
         self._lp_reset_ver = 0
         self._lp_updates: collections.deque[tuple[int, str, str, str]] = collections.deque(maxlen=2000)
+        # 雙北停車費也是獨立程式
+        self._gp_process: subprocess.Popen | None = None
+        self.gp_running = False
+        self.gp_done = 0
+        self.gp_total = 0
+        self.gp_errors = 0
+        self.gp_found = 0
+        self.gp_qps = 0.0
+        self.gp_cycle = 0
+        self.gp_next_cycle_ts = 0.0
+        self._gp_plates: list[str] = []
+        self._gp_status: dict[str, dict] = {}
+        self._gp_ver = 0
+        self._gp_reset_ver = 0
+        self._gp_updates: collections.deque[tuple[int, str, str, str]] = collections.deque(maxlen=2000)
         self.pb_next_cycle_ts = 0.0
         self._pb_plates: list[str] = []
         self._pb_status: dict[str, dict] = {}
@@ -199,7 +214,7 @@ class MonitorController:
         self.dbf_total = 0
         self.dbf_unique = 0
         self.dbf_name = "CAR2.DBF"
-        self.list_counts = {"utaggo": 0, "parkboss": 0, "fortune88": 0, "luckyparking": 0}  # 每份名單各幾筆
+        self.list_counts = {"utaggo": 0, "parkboss": 0, "fortune88": 0, "luckyparking": 0, "govparking": 0}  # 每份名單各幾筆
         self.has_proxy = False
         self.proxy_name = "偵測中..."
         threading.Thread(target=self._bg_load_info, daemon=True).start()
@@ -313,7 +328,7 @@ class MonitorController:
     @staticmethod
     def _targets(name: str) -> list[str] | None:
         return {"both": ["utaggo", "parkboss"], "utaggo": ["utaggo"], "parkboss": ["parkboss"],
-                "fortune88": ["fortune88"], "luckyparking": ["luckyparking"]}.get(name)
+                "fortune88": ["fortune88"], "luckyparking": ["luckyparking"], "govparking": ["govparking"]}.get(name)
 
     def import_plates(self, filename: str, raw: bytes, target: str = "both", mode: str = "add") -> dict:
         """把車牌加入或整份取代 uTagGo／路邊停車的名單（Excel/CSV/TXT/DBF 或貼上的文字）。"""
@@ -333,10 +348,10 @@ class MonitorController:
             return {"ok": False, "error": f"存檔失敗：{e}"}
         self._refresh_counts()
         next_at = ""
-        next_ts = {"parkboss": self.pb_next_cycle_ts, "fortune88": self.f88_next_cycle_ts, "luckyparking": self.lp_next_cycle_ts}.get(target, self.next_cycle_ts)
+        next_ts = {"parkboss": self.pb_next_cycle_ts, "fortune88": self.f88_next_cycle_ts, "luckyparking": self.lp_next_cycle_ts, "govparking": self.gp_next_cycle_ts}.get(target, self.next_cycle_ts)
         if next_ts > time.time():
             next_at = datetime.fromtimestamp(next_ts).strftime("%H:%M")
-        running = {"utaggo": self.running, "parkboss": self.pb_running, "fortune88": self.f88_running, "luckyparking": self.lp_running}
+        running = {"utaggo": self.running, "parkboss": self.pb_running, "fortune88": self.f88_running, "luckyparking": self.lp_running, "govparking": self.gp_running}
         return {"ok": True, "found": len(plates), "mode": mode, "lists": res,
                 "running": any(running[t] for t in targets),
                 "next_at": next_at}
@@ -391,8 +406,9 @@ class MonitorController:
                 "parkboss": {p: dict(v) for p, v in self._pb_status.items()},
                 "fortune88": {p: dict(v) for p, v in self._f88_status.items()},
                 "luckyparking": {p: dict(v) for p, v in self._lp_status.items()},
+                "govparking": {p: dict(v) for p, v in self._gp_status.items()},
             }
-        names = {"utaggo": "uTagGo 名單", "parkboss": "路邊停車名單", "fortune88": "台灣聯通名單", "luckyparking": "Lucky Parking 名單"}
+        names = {"utaggo": "uTagGo 名單", "parkboss": "路邊停車名單", "fortune88": "台灣聯通名單", "luckyparking": "Lucky Parking 名單", "govparking": "雙北停車費名單"}
         label = {"hit": "命中", "clean": "未在場", "fail": "查詢失敗", "checking": "查詢中", "pending": "等待查詢"}
         keys = {t: {plate_key(p) for p in v} for t, v in pools.items()}
         buf = io.StringIO()
@@ -511,6 +527,8 @@ class MonitorController:
                     pids.append(self._f88_process.pid)
                 if self._lp_process and self.lp_running:
                     pids.append(self._lp_process.pid)
+                if self._gp_process and self.gp_running:
+                    pids.append(self._gp_process.pid)
             mem_map = trim_and_measure_process_trees(pids, do_trim=True)
             total_mb = round(sum(mem_map.values()), 1)
             with self._lock:
@@ -1078,7 +1096,7 @@ class MonitorController:
             self.active_mode = mode
             self._tick_log.clear()
             self._last_done = 0
-            if not self.pb_running and not self.f88_running and not self.lp_running:  # 其他平台還在跑的話，紀錄留著
+            if not self.pb_running and not self.f88_running and not self.lp_running and not self.gp_running:  # 其他平台還在跑的話，紀錄留著
                 self._logs.clear()
             self._plates.clear()
             self._plate_status.clear()
@@ -1216,6 +1234,42 @@ class MonitorController:
                 self.lp_running = False
                 return {"ok": False, "error": f"啟動失敗：{e}"}
             threading.Thread(target=self._lp_reader, args=(self._lp_process,), daemon=True).start()
+            return {"ok": True}
+
+    def start_govparking(self) -> dict:
+        """單獨啟動雙北路邊停車費查詢（政府公開 API，免驗證）。"""
+        from plate_reader import load_pool
+        try:
+            n = len(load_pool(self._active_dbf(), "govparking"))
+        except Exception:
+            n = 0
+        if n == 0:
+            return {"ok": False, "need_plates": True,
+                    "error": "雙北停車費名單是空的，請先按「名單管理」匯入要查的車牌"}
+        with self._lock:
+            if self.gp_running:
+                return {"ok": False, "error": "雙北停車費查詢已在執行中"}
+            cmd = [sys.executable, "-X", "utf8", "run_batch.py", "--mode", "govparking",
+                   "--interval", "30"]
+            local_dbf = BASE_DIR / "CAR2.DBF"
+            if local_dbf.exists():
+                cmd += ["--dbf", str(local_dbf)]
+            self.gp_running = True
+            self.gp_done = self.gp_total = self.gp_errors = self.gp_found = 0
+            self.gp_qps = 0.0
+            self.gp_cycle = 0
+            self.gp_next_cycle_ts = 0.0
+            self._append_log("> " + " ".join(cmd), "cmd", "govparking")
+            try:
+                self._gp_process = subprocess.Popen(
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=str(BASE_DIR),
+                    encoding="utf-8", errors="replace", bufsize=1,
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                )
+            except OSError as e:
+                self.gp_running = False
+                return {"ok": False, "error": f"啟動失敗：{e}"}
+            threading.Thread(target=self._gp_reader, args=(self._gp_process,), daemon=True).start()
             return {"ok": True}
 
     def _f88_reader(self, proc: subprocess.Popen):
@@ -1388,6 +1442,90 @@ class MonitorController:
             return f"{mins} 分 {sec:02d} 秒" if mins else f"{sec} 秒"
         return "計算中..."
 
+    def _gp_reader(self, proc: subprocess.Popen):
+        try:
+            for line in proc.stdout:
+                with self._lock:
+                    if self._parse_gp_line_locked(line) and line.strip():
+                        self._append_log(line, self._classify(line), "govparking")
+        except Exception:
+            pass
+        finally:
+            rc = proc.wait()
+            with self._lock:
+                if self._gp_process is proc:
+                    self.gp_running = False
+                    self.gp_next_cycle_ts = 0.0
+                self._append_log(f"--- 雙北停車費執行結束 (code={rc}) ---", "info", "govparking")
+
+    def _parse_gp_line_locked(self, line: str) -> bool:
+        if "[GP_PROG]" in line:
+            try:
+                parts = line.split("[GP_PROG]", 1)[1].split()
+                self.gp_done = int(parts[0])
+                self.gp_total = int(parts[1])
+                self.gp_qps = float(parts[2])
+                self.gp_errors = int(parts[3])
+                self.gp_found = int(parts[4])
+            except (IndexError, ValueError):
+                pass
+            return False
+
+        if "[GP_PLATES]" in line:
+            try:
+                plates = json.loads(line.split("[GP_PLATES]", 1)[1].strip())
+            except ValueError:
+                return False
+            self._gp_plates = [str(p) for p in plates]
+            self._gp_status = {p: {"s": "pending", "d": ""} for p in self._gp_plates}
+            self._gp_updates.clear()
+            self._gp_ver += 1
+            self._gp_reset_ver = self._gp_ver
+            self.gp_done = self.gp_errors = self.gp_found = 0
+            self.gp_qps = 0.0
+            self.gp_total = len(self._gp_plates)
+            return False
+
+        mc = self._RE_CYCLE.search(line)
+        if mc:
+            self.gp_cycle = int(mc.group(1))
+            self.gp_next_cycle_ts = 0.0
+        mw = self._RE_NEXT_WAIT.search(line)
+        if mw:
+            self.gp_next_cycle_ts = time.time() + float(mw.group(1)) * 60.0
+
+        mp = self._RE_PLATE_LINE.search(line)
+        if mp:
+            pl, rest = mp.group(1), mp.group(2)
+            if rest.startswith(">>> FOUND!"):
+                st, detail = "hit", rest.replace(">>> FOUND!", "").strip()
+            elif rest.startswith("X FAIL:"):
+                st, detail = "fail", rest.replace("X FAIL:", "").strip()
+            else:
+                st, detail = "clean", ""
+            self._gp_status[pl] = {"s": st, "d": detail}
+            self._gp_ver += 1
+            self._gp_updates.append((self._gp_ver, pl, st, detail))
+            return st != "clean"
+        return True
+
+    def _gp_eta_locked(self) -> str:
+        now = time.time()
+        if self.gp_next_cycle_ts > now:
+            m, s = divmod(int(self.gp_next_cycle_ts - now), 60)
+            return f"下輪 {m:02d}:{s:02d}"
+        if not self.gp_running:
+            return "--"
+        if self.gp_total <= 0:
+            return "啟動中..."
+        if self.gp_done >= self.gp_total:
+            return "這輪查完"
+        if self.gp_qps > 0.01:
+            secs = int((self.gp_total - self.gp_done) / self.gp_qps)
+            mins, sec = divmod(secs, 60)
+            return f"{mins} 分 {sec:02d} 秒" if mins else f"{sec} 秒"
+        return "計算中..."
+
     def _pb_reader(self, proc: subprocess.Popen):
         try:
             for line in proc.stdout:
@@ -1475,12 +1613,18 @@ class MonitorController:
                 lp_proc = self._lp_process
                 self.lp_running = False
                 self.lp_next_cycle_ts = 0.0
-        for proc in (ut_proc, pb_proc, f88_proc, lp_proc):
+            gp_proc = None
+            if target in ("all", "govparking") and self._gp_process and self.gp_running:
+                self._append_log("--- 正在停止雙北停車費查詢... ---", "warn", "govparking")
+                gp_proc = self._gp_process
+                self.gp_running = False
+                self.gp_next_cycle_ts = 0.0
+        for proc in (ut_proc, pb_proc, f88_proc, lp_proc, gp_proc):
             if proc is not None:
                 self._kill_tree(proc)
         if target in ("all", "utaggo"):
             self._kill_all_worker_chrome()
-        if ut_proc is None and pb_proc is None and f88_proc is None and lp_proc is None:
+        if ut_proc is None and pb_proc is None and f88_proc is None and lp_proc is None and gp_proc is None:
             return {"ok": False, "error": "目前未在執行"}
         return {"ok": True}
 
@@ -1520,6 +1664,10 @@ class MonitorController:
                 plates, states, ver, updates, reset_ver, cycle = (
                     self._lp_plates, self._lp_status, self._lp_ver, self._lp_updates,
                     self._lp_reset_ver, self.lp_cycle)
+            elif which == "govparking":
+                plates, states, ver, updates, reset_ver, cycle = (
+                    self._gp_plates, self._gp_status, self._gp_ver, self._gp_updates,
+                    self._gp_reset_ver, self.gp_cycle)
             else:
                 plates, states, ver, updates, reset_ver, cycle = (
                     self._plates, self._plate_status, self._plate_ver, self._plate_updates,
@@ -1548,6 +1696,8 @@ class MonitorController:
                         pids.append(self._f88_process.pid)
                     if self._lp_process and self.lp_running:
                         pids.append(self._lp_process.pid)
+                    if self._gp_process and self.gp_running:
+                        pids.append(self._gp_process.pid)
                     self._ram_mb = round(sum(trim_and_measure_process_trees(pids, do_trim=False).values()), 1)
                 except Exception:
                     pass
@@ -1581,6 +1731,7 @@ class MonitorController:
                 "pb_waiting": self.pb_next_cycle_ts > now,
                 "f88_running": self.f88_running,
                 "lp_running": self.lp_running,
+                "gp_running": self.gp_running,
                 "f88": {
                     "done": self.f88_done,
                     "total": self.f88_total,
@@ -1602,6 +1753,17 @@ class MonitorController:
                     "cycle": self.lp_cycle,
                     "waiting": self.lp_next_cycle_ts > time.time(),
                     "eta_text": self._lp_eta_locked(),
+                },
+                "gp": {
+                    "done": self.gp_done,
+                    "total": self.gp_total,
+                    "pct": round(self.gp_done * 100.0 / max(self.gp_total, 1), 1) if self.gp_total > 0 else 0.0,
+                    "qps": round(self.gp_qps, 3) if self.gp_running and self.gp_done < self.gp_total else 0.0,
+                    "errors": self.gp_errors,
+                    "found": self.gp_found,
+                    "cycle": self.gp_cycle,
+                    "waiting": self.gp_next_cycle_ts > time.time(),
+                    "eta_text": self._gp_eta_locked(),
                 },
                 "list_counts": dict(self.list_counts),
                 "all_dead": all_dead,
@@ -1706,7 +1868,7 @@ class MonitorController:
             return {"ok": True}
 
     def get_report(self) -> dict:
-        empty = {"utaggo": None, "parkboss": None, "fortune88": None, "luckyparking": None, "rows": []}
+        empty = {"utaggo": None, "parkboss": None, "fortune88": None, "luckyparking": None, "govparking": None, "rows": []}
         if not STABILITY_CSV.exists():
             return empty
         try:
@@ -1737,11 +1899,13 @@ class MonitorController:
         pb = [r for r in rows if (r.get("平台") or "").lower() == "parkboss"]
         f88 = [r for r in rows if (r.get("平台") or "").lower() == "fortune88"]
         lp = [r for r in rows if (r.get("平台") or "").lower() == "luckyparking"]
+        gp = [r for r in rows if (r.get("平台") or "").lower() == "govparking"]
         return {
             "utaggo": _sum(ut),
             "parkboss": _sum(pb),
             "fortune88": _sum(f88),
             "luckyparking": _sum(lp),
+            "govparking": _sum(gp),
             "rows": list(reversed(rows[-250:])),
         }
 
@@ -1881,6 +2045,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(controller.start_fortune88())
             elif t == "luckyparking":
                 self._send_json(controller.start_luckyparking())
+            elif t == "govparking":
+                self._send_json(controller.start_govparking())
             else:
                 self._send_json(controller.start(body))
             return

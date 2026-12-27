@@ -371,6 +371,61 @@ def send_luckyparking_cycle_done(total: int, found: int, errors: int,
     return send_message(content=None, embeds=[embed], webhook_url=webhook_url)
 
 
+def send_govparking_alert(r, webhook_url: str = WEBHOOK_URL,
+                          role_id: str = ALERT_ROLE_ID) -> bool:
+    """雙北路邊停車費查到黑名單車輛有未繳帳單時，即時推送到 Discord。"""
+    if not r or not r.bills:
+        return True
+
+    now = datetime.now().strftime("%Y/%m/%d %H:%M:%S")
+    cities = "、".join(r.cities)
+    lines = [
+        f"**車牌：{r.plate}**",
+        f"縣市：{cities}",
+        f"未繳筆數：{len(r.bills)} 筆（金額 {r.total_amount:,} 元）",
+        "",
+    ]
+    for b in r.bills[:8]:
+        hrs = f" / 時數 {b.parking_hours}h" if b.parking_hours else ""
+        lines.append(f"- {b.city} | 停車日期 {b.parking_date}{hrs} | {b.pay_amount} 元 | 單號 `{b.bill_no}`")
+    if len(r.bills) > 8:
+        lines.append(f"… 另有 {len(r.bills) - 8} 筆")
+
+    embed = {
+        "title": f"雙北路邊停車費 — {r.plate} 有 {len(r.bills)} 筆未繳",
+        "description": "\n".join(lines)[:4000],
+        "color": 0x8B5CF6,
+        "footer": {"text": f"雙北停車費查詢 · {_machine_tag()} | {now}"},
+    }
+    content = f"<@&{role_id}>"
+    mentions = {"roles": [role_id]}
+    return send_message(content=content, embeds=[embed],
+                        webhook_url=webhook_url, allowed_mentions=mentions)
+
+
+def send_govparking_cycle_done(total: int, found: int, errors: int,
+                               elapsed: float, qps: float,
+                               webhook_url: str = WEBHOOK_URL) -> bool:
+    """雙北停車費每輪批次查詢完成摘要報告。"""
+    now = datetime.now().strftime("%Y/%m/%d %H:%M:%S")
+    mins = elapsed / 60
+    title = (f"雙北停車費掃描完成 — 發現 {found} 台有未繳" if found > 0
+             else "雙北停車費掃描完成 — 無未繳車輛")
+    color = 0x8B5CF6 if found > 0 else 0x2ECC71
+    desc_lines = [
+        f"查詢：{total} 筆 | 耗時：{mins:.1f} 分鐘 | 速度：{qps:.1f} 筆/秒",
+        f"命中：{found} 台 | 失敗：{errors} 筆",
+        f"時間：{now}",
+    ]
+    embed = {
+        "title": title,
+        "description": "\n".join(desc_lines),
+        "color": color,
+        "footer": {"text": f"雙北停車費監控 · {_machine_tag()}"},
+    }
+    return send_message(content=None, embeds=[embed], webhook_url=webhook_url)
+
+
 def send_parkboss_cycle_done(total: int, found_active: int, found_total: int,
                              errors: int, elapsed: float, qps: float,
                              report_path: str | None = None,

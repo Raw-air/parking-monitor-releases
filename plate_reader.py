@@ -541,8 +541,8 @@ def _read_json(path: Path, default):
 
 # 每個平台各自一份名單；use_dbf=False 代表已經用匯入的車牌「取代」原始 DBF
 # 台灣聯通只查少量指定車牌，名單預設是空的、不帶入 DBF
-TARGETS = ("utaggo", "parkboss", "fortune88", "luckyparking")
-_EMPTY_BY_DEFAULT = ("fortune88", "luckyparking")
+TARGETS = ("utaggo", "parkboss", "fortune88", "luckyparking", "govparking")
+_EMPTY_BY_DEFAULT = ("fortune88", "luckyparking", "govparking")
 F88_MAX_PLATES = 40  # 台灣聯通名單上限：每場站逐筆查，太多台 30 分鐘跑不完
 LISTS_FILE = BASE_DIR / "plate_lists.json"
 LISTS_PREV_FILE = BASE_DIR / "plate_lists.prev.json"   # 上一步的名單，給「復原」用
