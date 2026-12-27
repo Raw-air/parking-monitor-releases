@@ -144,12 +144,24 @@ async def _query_city(
     return bills, nbytes, ""
 
 
+def _today_match_dates() -> list[str]:
+    """跟 ParkBoss 同規則：今天 + 昨天（21:00 之前查的話含前一天）。"""
+    from datetime import timedelta
+    now = datetime.now()
+    dates = [now.strftime("%Y-%m-%d")]
+    if now.hour < 21:
+        dates.append((now - timedelta(days=1)).strftime("%Y-%m-%d"))
+    return dates
+
+
 async def query_plate(
     plate: str, car_type: str = "C", client: httpx.AsyncClient | None = None,
+    match_dates: list[str] | None = None,
 ) -> GovParkingResult:
-    """查詢單一車牌在雙北是否有可繳停車費。"""
+    """查詢單一車牌在雙北是否有可繳停車費（只看當天，跟 ParkBoss 同規則）。"""
     result = GovParkingResult(plate=plate)
     c = client or _get_client()
+    dates = match_dates or _today_match_dates()
 
     all_bills: list[GovBill] = []
     total_bytes = 0
@@ -162,7 +174,8 @@ async def query_plate(
             errors.append(f"{city}: {err}")
         all_bills.extend(bills)
 
-    result.bills = all_bills
+    # 只留當天（+昨天）的帳單，跟 ParkBoss 同規則
+    result.bills = [b for b in all_bills if b.parking_date[:10] in dates]
     result.bytes_transferred = total_bytes
     if len(errors) == len(CITIES):
         result.error = "; ".join(errors)
@@ -266,7 +279,7 @@ def format_result(r: GovParkingResult) -> str:
     if not r.found:
         if r.error:
             return f"{r.plate}: 查詢失敗 ({r.error})"
-        return f"{r.plate}: 雙北無未繳停車費"
+        return f"{r.plate}: 雙北今日無停車費"
     cities = "、".join(r.cities)
     return (
         f"{r.plate}: {len(r.bills)} 筆未繳 共 ${r.total_amount:,}（{cities}）"

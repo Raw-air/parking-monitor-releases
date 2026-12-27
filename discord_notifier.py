@@ -373,7 +373,7 @@ def send_luckyparking_cycle_done(total: int, found: int, errors: int,
 
 def send_govparking_alert(r, webhook_url: str = WEBHOOK_URL,
                           role_id: str = ALERT_ROLE_ID) -> bool:
-    """雙北路邊停車費查到黑名單車輛有未繳帳單時，即時推送到 Discord。"""
+    """雙北路邊停車費查到黑名單車輛有當日停車費時，即時推送到 Discord（跟 uTagGo 同格式）。"""
     if not r or not r.bills:
         return True
 
@@ -382,7 +382,7 @@ def send_govparking_alert(r, webhook_url: str = WEBHOOK_URL,
     lines = [
         f"**車牌：{r.plate}**",
         f"縣市：{cities}",
-        f"未繳筆數：{len(r.bills)} 筆（金額 {r.total_amount:,} 元）",
+        f"當日停車費：{len(r.bills)} 筆（金額 {r.total_amount:,} 元）",
         "",
     ]
     for b in r.bills[:8]:
@@ -392,7 +392,7 @@ def send_govparking_alert(r, webhook_url: str = WEBHOOK_URL,
         lines.append(f"… 另有 {len(r.bills) - 8} 筆")
 
     embed = {
-        "title": f"雙北路邊停車費 — {r.plate} 有 {len(r.bills)} 筆未繳",
+        "title": f"雙北當日停車費 — 發現 {r.plate}",
         "description": "\n".join(lines)[:4000],
         "color": 0x8B5CF6,
         "footer": {"text": f"雙北停車費查詢 · {_machine_tag()} | {now}"},
