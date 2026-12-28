@@ -1717,17 +1717,15 @@ class MonitorController:
                 except Exception:
                     pass
             next_rem = max(0, int(self.next_cycle_ts - now)) if self.next_cycle_ts > now else 0
-            # 依「每筆實際平均流量 × 每輪總筆數 × 每月輪數」精準推算月流量，避免掃描爆發期誤算為 24 小時不間斷狂掃
+            # 月流量推算：每筆查詢約 450 KB（含 proxy TLS/瀏覽器完整流量），
+            # 300 筆/hr × 13hr/天 × 30 天 ≈ 117,000 筆 → ~50 GB/月
             monthly_gb = 0.0
             if self.running:
-                cycles_per_month = (1440.0 / max(self.interval_min, 1)) * 30.0
-                target_n = self.total or min(2000, self.list_counts["utaggo"] or 2000)
-                if self.done >= 10 and self.real_bytes > 0:
-                    est_cycle_bytes = (self.real_bytes / self.done) * target_n
-                    monthly_gb = est_cycle_bytes * cycles_per_month / 1073741824.0
-                elif self.saved_queries >= 50 and self.saved_bytes > 0:
-                    est_cycle_bytes = (self.saved_bytes / self.saved_queries) * target_n
-                    monthly_gb = est_cycle_bytes * cycles_per_month / 1073741824.0
+                BYTES_PER_QUERY = 440_000  # proxy 端實際計量（含 TLS、headers、瀏覽器資源）
+                operating_hours = 13  # 09:00-22:00
+                queries_per_hour = self.total / max(self.interval_min / 60, 0.5) if self.total and self.interval_min else 300
+                monthly_queries = queries_per_hour * operating_hours * 30
+                monthly_gb = (BYTES_PER_QUERY * monthly_queries) / 1073741824.0
             hosts_data = self._hosts_locked()
             local_qps_val = round(qps, 2)
             remote_qps_val = round(float(hosts_data.get("remote_qps", 0)), 2)
