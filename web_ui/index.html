@@ -2779,7 +2779,7 @@ async function checkUpdate() {
       return;
     }
     if (d.has_update && d.download_url) {
-      if (confirm(`發現新版本 v${d.latest_version}（目前 v${d.current_version}）\n\n${d.release_notes || ""}\n\n是否立即下載並自動更新重啟？\n（您的代理設定、黑名單與機台設定將自動保留）`)) {
+      if (confirm(`發現新版本 v${d.latest_version}（目前 v${d.current_version}）\n\n是否立即下載並自動更新重啟？\n（您的代理設定、黑名單與機台設定將自動保留）`)) {
         const ir = await fetch("/api/update/install", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
