@@ -267,74 +267,68 @@ _FETCH_ONE_JS = """
 async (plate) => {
     const BASE = "__SEARCH_URL__";
     try {
+        // 先用 manual redirect 攔截 302，從 Location 拿 searchCarPlatInfo
         const resp = await fetch(BASE + encodeURIComponent(plate), {
             method: 'GET',
             credentials: 'include',
-            redirect: 'follow',
+            redirect: 'manual',
             headers: {
                 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'Accept-Language': 'zh-TW,zh;q=0.9,en;q=0.8',
             },
         });
-        const url = resp.url || '';
         const cfMitigated = resp.headers.get('cf-mitigated') || '';
-        const text = await resp.text();
-        const bodyLen = text.length;
+
+        // 302 redirect → paypage?searchCarPlatInfo=... 表示有停車紀錄
+        if (resp.status >= 300 && resp.status < 400) {
+            const loc = resp.headers.get('location') || '';
+            if (loc.includes('searchCarPlatInfo')) {
+                return {
+                    plate, status: resp.status, url: loc, body: '', bodyLen: 0,
+                    records: null, pageOk: true, cfMitigated: '',
+                    redirectUrl: loc, error: '',
+                };
+            }
+        }
+
+        // 沒 redirect → 讀 body 判斷
+        let text = '';
+        let bodyLen = 0;
+        if (resp.status < 300) {
+            text = await resp.text();
+            bodyLen = text.length;
+        } else if (resp.type === 'opaqueredirect') {
+            // opaqueredirect: 拿不到 location，改用 follow 重試
+            const resp2 = await fetch(BASE + encodeURIComponent(plate), {
+                method: 'GET', credentials: 'include', redirect: 'follow',
+                headers: { 'Accept': 'text/html,*/*' },
+            });
+            const url2 = resp2.url || '';
+            if (url2.includes('searchCarPlatInfo')) {
+                return {
+                    plate, status: resp2.status, url: url2, body: '', bodyLen: 0,
+                    records: null, pageOk: true, cfMitigated: '',
+                    redirectUrl: url2, error: '',
+                };
+            }
+            text = await resp2.text();
+            bodyLen = text.length;
+        }
+
+        const url = resp.url || '';
+        // 頁面驗證
         if (
-            resp.status < 400 &&
             !cfMitigated &&
             !text.includes('Sorry, you have been blocked') &&
-            !text.includes('You are unable to access') &&
             !text.includes('Attention Required') &&
-            !text.includes('you have been blocked') &&
-            (text.includes('欠費') || text.includes('paybillpage') || text.includes('AllparkArrearsCount')
-             || text.includes('CarPicture') || text.includes('確認你的車'))
+            (text.includes('paybillpage') || text.includes('AllparkArrearsCount')
+             || text.includes('CarPicture') || text.includes('確認你的車')
+             || text.includes('停車明細') || text.includes('paypage'))
         ) {
-            const records = [];
-            const doc = new DOMParser().parseFromString(text, 'text/html');
-            // paybillpage: 解析 .PayBackdetailInfo 裡的帳單資料
-            const bills = doc.querySelectorAll('.PayBackdetailInfo');
-            if (bills.length > 0) {
-                for (const b of bills) {
-                    const orderId = b.querySelector('[name="optionItem"]')?.value || '';
-                    const getTextById = (prefix) => {
-                        const el = doc.getElementById(prefix + orderId);
-                        return el ? el.textContent.trim() : '';
-                    };
-                    records.push({
-                        plate: plate,
-                        channel_name: getTextById('channlName_'),
-                        channel_id: getTextById('channelId_'),
-                        arrive_time: getTextById('arriveTime_'),
-                        order_id: orderId,
-                        is_ev: false,
-                        is_discount: false,
-                        amount: getTextById('parkamt_'),
-                    });
-                }
-            }
-            // 舊格式 searchcarpicture 相容
-            const carDivs = doc.querySelectorAll('div.CarPicture');
-            for (const d of carDivs) {
-                records.push({
-                    plate: d.getAttribute('data-plate') || '',
-                    channel_name: d.getAttribute('data-channelname') || '',
-                    channel_id: d.getAttribute('data-channel') || '',
-                    arrive_time: d.getAttribute('data-arrivetime') || '',
-                    order_id: d.getAttribute('data-orderid') || '',
-                    is_ev: d.getAttribute('data-isev') === 'True',
-                    is_discount: d.getAttribute('data-isdiscount') === 'True',
-                });
-            }
-            // 欠費筆數
-            const countEl = doc.getElementById('AllparkArrearsCount');
-            const arrearsCount = countEl ? parseInt(countEl.textContent) || 0 : 0;
-            const amtEl = doc.getElementById('AllparkArrearsAmt');
-            const arrearsAmt = amtEl ? parseInt(amtEl.textContent) || 0 : 0;
             return {
-                plate, status: resp.status, url, body: '', bodyLen,
-                records, pageOk: true, cfMitigated: '',
-                arrearsCount, arrearsAmt, error: '',
+                plate, status: resp.status, url, body: text.substring(0, 2000), bodyLen,
+                records: null, pageOk: true, cfMitigated: '',
+                redirectUrl: '', error: '',
             };
         }
         return {
@@ -672,14 +666,17 @@ def _parse_paypage_url(url: str, query_plate: str) -> MatchResult:
         if not raw:
             return result
         info = json_mod.loads(raw)
+        logger.info("searchCarPlatInfo keys=%s", list(info.keys()))
+        logger.debug("searchCarPlatInfo full=%s", info)
         rec = {
             "plate": info.get("Plate", query_plate),
             "channel_name": info.get("ChannelName", ""),
             "channel_id": info.get("Channel", ""),
-            "arrive_time": "",
+            "arrive_time": info.get("ArriveTime", info.get("arriveTime", "")),
             "order_id": info.get("OrderId", ""),
             "is_ev": info.get("IsEv", False),
             "is_discount": info.get("IsDiscount", False),
+            "amount": info.get("ParkAmt", info.get("Amount", info.get("parkAmt", ""))),
         }
         result.matched_plates.append(rec)
         result.exact_records.append(rec)
@@ -836,6 +833,9 @@ def _parse_fetch_result(raw: dict, query_plate: str) -> MatchResult:
 
     if error:
         return MatchResult(query_plate=query_plate, error=error[:80])
+    redirect_url = raw.get("redirectUrl", "")
+    if redirect_url and "searchCarPlatInfo" in redirect_url:
+        return _parse_paypage_url(redirect_url, query_plate)
     if "paypage" in url and "searchCarPlatInfo" in url:
         return _parse_paypage_url(url, query_plate)
     if raw.get("pageOk") and raw.get("records") is not None:

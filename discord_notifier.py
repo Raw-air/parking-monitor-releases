@@ -145,9 +145,12 @@ def send_blacklist_alert(matches: list[dict], webhook_url: str = WEBHOOK_URL,
         for r in m.get("records", []):
             loc = r.get("channel_name") or "(未提供場名)"
             arrive = r.get("arrive_time") or "(未提供)"
+            amount = r.get("amount", "")
             entry = f"**車牌：{plate}**\n停車場：{loc}\n進場時間：{arrive}"
+            if amount:
+                entry += f"\n目前費用：{amount} 元"
 
-            # ParkBoss 停車費
+            # ParkBoss 路邊欠費（額外資訊）
             pb = parkboss_debts.get(plate)
             if pb and pb.bills:
                 cities = sorted(set(b.city for b in pb.bills))
