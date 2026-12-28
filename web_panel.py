@@ -35,6 +35,7 @@ if sys.stderr is None:
 
 BASE_DIR = Path(__file__).parent
 sys.path.insert(0, str(BASE_DIR))
+from traffic_tracker import tracker as traffic_tracker
 
 UI_FILE = BASE_DIR / "web_ui" / "index.html"
 SAVE_FILE = BASE_DIR / "progress_save.json"
@@ -659,6 +660,16 @@ class MonitorController:
 
     def _save_progress(self):
         self._settle_current_cycle_locked(clear_display=False)
+        # 同步更新持久化流量追蹤器
+        try:
+            traffic_tracker.record_session(
+                bytes_used=self.real_bytes,
+                queries=self.done,
+                platform="utaggo",
+                cycle=self.cycle_num,
+            )
+        except Exception:
+            pass
 
     def _bg_load_info(self):
         try:
@@ -1031,12 +1042,11 @@ class MonitorController:
             if self.running:
                 return {"ok": False, "error": "系統已在執行中"}
 
-            # 客戶版固定規格：雙平台(uTagGo+ParkBoss)、uTagGo 每輪最多2000筆（路邊停車查整份名單）、固定每30分鐘循環、背景完全隱藏
-            # 僅開放客戶調整並行數量（預設 20，範圍 1-20）
+            # 手機代理版：每小時 300 筆、5 個 Worker、營業時間 09:00-22:00
             mode = "utaggo"  # 路邊停車由 start_parkboss 單獨啟動
             source = cfg.get("source", "dbf")
-            count = str(cfg.get("count", "2000"))
-            users = max(1, min(20, int(cfg.get("users", self.preferred_users))))
+            count = str(cfg.get("count", "300"))
+            users = max(1, min(20, int(cfg.get("users", 5))))
             self.preferred_users = users
             if cfg.get("machine_slot") in ("A", "B"):
                 self.machine_slot = cfg["machine_slot"]
@@ -1052,7 +1062,7 @@ class MonitorController:
                 pass
 
             speed = cfg.get("speed", "slow")
-            interval = max(5, int(cfg.get("interval", 30)))
+            interval = max(5, int(cfg.get("interval", 60)))
             headless = bool(cfg.get("headless", True))
             once = bool(cfg.get("once", False))
             no_proxy = bool(cfg.get("no_proxy", False))
@@ -1630,6 +1640,10 @@ class MonitorController:
 
     def get_info(self) -> dict:
         from version import APP_VERSION, GITHUB_REPO
+        try:
+            traffic_summary = traffic_tracker.summary()
+        except Exception:
+            traffic_summary = {}
         with self._lock:
             return {
                 "version": APP_VERSION,
@@ -1649,6 +1663,7 @@ class MonitorController:
                 "pair_set": bool(self.pair_code),
                 "preferred_users": self.preferred_users,
                 "hw_spec": self.hw_spec,
+                "traffic": traffic_summary,
             }
 
     def get_plates(self, since_ver: int = 0, which: str = "utaggo") -> dict:
@@ -1962,6 +1977,14 @@ class Handler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/quota":
             self._send_json(controller.get_quota())
+            return
+
+        if parsed.path == "/api/traffic":
+            self._send_json({
+                "summary": traffic_tracker.summary(),
+                "daily": traffic_tracker.daily_breakdown(30),
+                "recent": traffic_tracker.recent_sessions(20),
+            })
             return
 
         if parsed.path == "/api/plates/imported":

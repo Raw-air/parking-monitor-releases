@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+logs/
+*.log
+plate_lists.json
+plate_lists.prev.json
+progress_save.json
+*.enc
+proxies.enc

@@ -1,0 +1,9 @@
+{
+  "proxies": [
+    { "name": "Mobile-1", "url": "http://ecfa5bb2b0681b5d5989:5089d7b8b4c47f62@gw.dataimpulse.com:823", "enabled": true },
+    { "name": "Mobile-2", "url": "http://ecfa5bb2b0681b5d5989:5089d7b8b4c47f62@gw.dataimpulse.com:823", "enabled": true },
+    { "name": "Mobile-3", "url": "http://ecfa5bb2b0681b5d5989:5089d7b8b4c47f62@gw.dataimpulse.com:823", "enabled": true },
+    { "name": "Mobile-4", "url": "http://ecfa5bb2b0681b5d5989:5089d7b8b4c47f62@gw.dataimpulse.com:823", "enabled": true },
+    { "name": "Mobile-5", "url": "http://ecfa5bb2b0681b5d5989:5089d7b8b4c47f62@gw.dataimpulse.com:823", "enabled": true }
+  ]
+}

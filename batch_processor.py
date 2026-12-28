@@ -250,7 +250,7 @@ def _emit_core_evt(
 
 
 BASE_URL = "https://utaggoif.utaggo.com.tw"
-SEARCH_URL = f"{BASE_URL}/payment/searchcarpicture/"
+SEARCH_URL = f"{BASE_URL}/payment/paybillpage?lprNumber="
 CHROME_PATH = find_browser_exe()
 TEMP_DIR = os.environ.get("TEMP", os.environ.get("LOCALAPPDATA", "."))
 
@@ -278,16 +278,6 @@ async (plate) => {
         });
         const url = resp.url || '';
         const cfMitigated = resp.headers.get('cf-mitigated') || '';
-        // 單筆精確命中重導向至 paypage 時，URL query 已含完整 JSON，立即中止讀取 body 省流量與時間
-        if (url.includes('paypage') && url.includes('searchCarPlatInfo')) {
-            if (resp.body) {
-                try { await resp.body.cancel(); } catch (_) {}
-            }
-            return {
-                plate, status: resp.status, url, body: '', bodyLen: 0,
-                records: null, pageOk: true, cfMitigated, error: '',
-            };
-        }
         const text = await resp.text();
         const bodyLen = text.length;
         if (
@@ -297,27 +287,54 @@ async (plate) => {
             !text.includes('You are unable to access') &&
             !text.includes('Attention Required') &&
             !text.includes('you have been blocked') &&
-            (text.includes('CarPicture') || text.includes('確認你的車') || text.includes('&#x78BA;&#x8A8D;&#x4F60;&#x7684;&#x8ECA;'))
+            (text.includes('欠費') || text.includes('paybillpage') || text.includes('AllparkArrearsCount')
+             || text.includes('CarPicture') || text.includes('確認你的車'))
         ) {
             const records = [];
-            if (text.includes('CarPicture')) {
-                const doc = new DOMParser().parseFromString(text, 'text/html');
-                const divs = doc.querySelectorAll('div.CarPicture');
-                for (const d of divs) {
+            const doc = new DOMParser().parseFromString(text, 'text/html');
+            // paybillpage: 解析 .PayBackdetailInfo 裡的帳單資料
+            const bills = doc.querySelectorAll('.PayBackdetailInfo');
+            if (bills.length > 0) {
+                for (const b of bills) {
+                    const orderId = b.querySelector('[name="optionItem"]')?.value || '';
+                    const getTextById = (prefix) => {
+                        const el = doc.getElementById(prefix + orderId);
+                        return el ? el.textContent.trim() : '';
+                    };
                     records.push({
-                        plate: d.getAttribute('data-plate') || '',
-                        channel_name: d.getAttribute('data-channelname') || '',
-                        channel_id: d.getAttribute('data-channel') || '',
-                        arrive_time: d.getAttribute('data-arrivetime') || '',
-                        order_id: d.getAttribute('data-orderid') || '',
-                        is_ev: d.getAttribute('data-isev') === 'True',
-                        is_discount: d.getAttribute('data-isdiscount') === 'True',
+                        plate: plate,
+                        channel_name: getTextById('channlName_'),
+                        channel_id: getTextById('channelId_'),
+                        arrive_time: getTextById('arriveTime_'),
+                        order_id: orderId,
+                        is_ev: false,
+                        is_discount: false,
+                        amount: getTextById('parkamt_'),
                     });
                 }
             }
+            // 舊格式 searchcarpicture 相容
+            const carDivs = doc.querySelectorAll('div.CarPicture');
+            for (const d of carDivs) {
+                records.push({
+                    plate: d.getAttribute('data-plate') || '',
+                    channel_name: d.getAttribute('data-channelname') || '',
+                    channel_id: d.getAttribute('data-channel') || '',
+                    arrive_time: d.getAttribute('data-arrivetime') || '',
+                    order_id: d.getAttribute('data-orderid') || '',
+                    is_ev: d.getAttribute('data-isev') === 'True',
+                    is_discount: d.getAttribute('data-isdiscount') === 'True',
+                });
+            }
+            // 欠費筆數
+            const countEl = doc.getElementById('AllparkArrearsCount');
+            const arrearsCount = countEl ? parseInt(countEl.textContent) || 0 : 0;
+            const amtEl = doc.getElementById('AllparkArrearsAmt');
+            const arrearsAmt = amtEl ? parseInt(amtEl.textContent) || 0 : 0;
             return {
                 plate, status: resp.status, url, body: '', bodyLen,
-                records, pageOk: true, cfMitigated: '', error: '',
+                records, pageOk: true, cfMitigated: '',
+                arrearsCount, arrearsAmt, error: '',
             };
         }
         return {
@@ -440,14 +457,19 @@ class MatchResult:
     index: int = -1
 
 
-_CHALLENGE_MARKERS = ("Just a moment", "challenge-platform", "cf-challenge", "請稍候")
+_CHALLENGE_MARKERS = ("Just a moment", "cf-challenge", "請稍候")
 _HARD_BLOCK_MARKERS = ("Sorry, you have been blocked", "You are unable to access",
                        "Attention Required", "you have been blocked")
-_SEARCH_PAGE_MARKERS = ("CarPicture", "&#x78BA;&#x8A8D;&#x4F60;&#x7684;&#x8ECA;", "確認你的車")
+_SEARCH_PAGE_MARKERS = ("CarPicture", "&#x78BA;&#x8A8D;&#x4F60;&#x7684;&#x8ECA;", "確認你的車",
+                        "AllparkArrearsCount", "欠費明細", "paybillpage")
+_PAGE_LOADED_MARKERS = ("CarPicture", "GOiF", "繳費", "確認你的車",
+                        "AllparkArrearsCount", "欠費明細", "paybillpage")
 
 
 def _looks_challenged(html_text: str) -> bool:
-    return any(m in html_text for m in _CHALLENGE_MARKERS) and "CarPicture" not in html_text
+    if any(m in html_text for m in _PAGE_LOADED_MARKERS):
+        return False
+    return any(m in html_text for m in _CHALLENGE_MARKERS)
 
 
 def _is_hard_blocked(html_text: str) -> bool:
@@ -584,6 +606,38 @@ def _clean_single_profile(worker_id: int | str) -> None:
 def _parse_search_html(html_text: str, query_plate: str) -> MatchResult:
     result = MatchResult(query_plate=query_plate)
     soup = BeautifulSoup(html_text, "html.parser")
+
+    # paybillpage 格式：解析 .PayBackdetailInfo 帳單
+    bills = soup.select(".PayBackdetailInfo")
+    if bills:
+        for bill in bills:
+            radio = bill.select_one("[name='optionItem']")
+            order_id = radio.get("value", "") if radio else ""
+            channel_el = soup.find(id=f"channlName_{order_id}")
+            channel_id_el = soup.find(id=f"channelId_{order_id}")
+            arrive_el = soup.find(id=f"arriveTime_{order_id}")
+            amt_el = soup.find(id=f"parkamt_{order_id}")
+            rec = {
+                "plate": query_plate,
+                "channel_name": html_mod.unescape(channel_el.get_text(strip=True)) if channel_el else "",
+                "channel_id": channel_id_el.get_text(strip=True) if channel_id_el else "",
+                "arrive_time": arrive_el.get_text(strip=True) if arrive_el else "",
+                "order_id": order_id,
+                "is_ev": False,
+                "is_discount": False,
+                "amount": amt_el.get_text(strip=True) if amt_el else "",
+            }
+            result.matched_plates.append(rec)
+            result.has_exact = True
+            result.exact_records.append(rec)
+        return result
+
+    # paybillpage 無欠費（0 筆）
+    arrears_el = soup.find(id="AllparkArrearsCount")
+    if arrears_el is not None:
+        return result
+
+    # 舊格式 searchcarpicture
     car_divs = soup.select("div.CarPicture")
     if not car_divs:
         return result
@@ -707,6 +761,8 @@ def _launch_chrome(port: int, profile: dict, *, headless: bool = False,
         "--disable-domain-reliability",
         "--disable-client-side-phishing-detection",
         "--dns-prefetch-disable",
+        # 強制用 Google DNS-over-HTTPS，繞過 VPN/企業 DNS 殘留問題
+        "--dns-over-https-templates=https://dns.google/dns-query",
         "--no-service-autorun",
         "--no-pings",
         # 原生 C++ 層級關閉圖片載入（省流量且 0 CDP 攔截延遲，不阻擋網站本身 JS/CSS 避免 Page.goto 卡死）
@@ -790,7 +846,12 @@ def _parse_fetch_result(raw: dict, query_plate: str) -> MatchResult:
     if _is_blocked(status, cf_mitigated, body):
         return MatchResult(query_plate=query_plate, blocked=True,
                            error=f"Cloudflare 限流 (HTTP {status})")
+    # FortiGate 防火牆 Application Control 攔截偵測
+    if status in (403, 503) and ("FortiGate" in body or "Application Control" in body or "Fortinet" in body):
+        return MatchResult(query_plate=query_plate, blocked=True,
+                           error=f"FIREWALL_BLOCKED (HTTP {status})")
     if status >= 400:
+        _dump_unknown_page(query_plate, status, url, body)
         return MatchResult(query_plate=query_plate, error=f"HTTP {status}")
     if any(m in body for m in _SEARCH_PAGE_MARKERS):
         return _parse_search_html(body, query_plate)
@@ -862,9 +923,15 @@ class FetchWorker:
         if self.headless and self._process and os.name == "nt":
             _minimize_pid(self._process.pid)
 
-        self._context = self._browser.contexts[0]
-        self._page = (self._context.pages[0] if self._context.pages
-                      else await self._context.new_page())
+        if self.proxy_url:
+            # 不用 ignore_https_errors（會改 TLS 指紋，Cloudflare 會擋）
+            # Cloudflare 通過後再用 CDP 開 SSL 忽略
+            self._context = await self._browser.new_context()
+            self._page = await self._context.new_page()
+        else:
+            self._context = self._browser.contexts[0]
+            self._page = (self._context.pages[0] if self._context.pages
+                          else await self._context.new_page())
 
         if self.headless and self._process and os.name == "nt":
             _minimize_pid(self._process.pid)
@@ -885,6 +952,7 @@ class FetchWorker:
         logger.info(f"Worker {self.worker_id}: proxy {self.proxy_name} 啟動")
 
     async def _init_cloudflare(self, timeout: float = 120):
+        # Step 1: 先在首頁通過 Cloudflare challenge（拿到 cf_clearance cookie）
         await self._page.goto(BASE_URL, wait_until="domcontentloaded", timeout=60000)
         await asyncio.sleep(random.uniform(2, 4))
 
@@ -897,13 +965,42 @@ class FetchWorker:
         except Exception:
             pass
 
-        await self._page.evaluate(SESSION_STORAGE_JS)
-        logger.info(f"Worker {self.worker_id}: 等待 Cloudflare...")
+        # 在首頁等 Cloudflare challenge 通過（需要 cf_clearance cookie 才能訪問搜尋頁）
+        logger.info(f"Worker {self.worker_id}: 等待 Cloudflare（首頁）...")
+        homepage_cleared = False
+        for i in range(int(timeout)):
+            await asyncio.sleep(1)
+            try:
+                content = await self._page.content()
+            except Exception:
+                continue
+            if _is_hard_blocked(content):
+                raise IPBlockedError(f"Worker {self.worker_id}: IP 被硬封鎖")
+            if not _looks_challenged(content):
+                homepage_cleared = True
+                break
+            if i % 3 == 2:
+                try:
+                    await self._click_turnstile()
+                except Exception:
+                    pass
+
+        if not homepage_cleared:
+            raise RuntimeError(f"Worker {self.worker_id}: Cloudflare 首頁驗證逾時")
+
+        logger.info(f"Worker {self.worker_id}: 首頁 Cloudflare 通過，前往搜尋頁...")
+
+        # Step 2: 有了 cf_clearance cookie，現在去搜尋頁
+        try:
+            await self._page.evaluate(SESSION_STORAGE_JS)
+        except Exception:
+            pass
         await self._page.goto(SEARCH_URL + "INIT-0000",
                               wait_until="domcontentloaded", timeout=60000)
 
+        # 搜尋頁可能還有二次 challenge
         cleared = False
-        for i in range(int(timeout)):
+        for i in range(60):
             await asyncio.sleep(1)
             try:
                 content = await self._page.content()
@@ -922,6 +1019,21 @@ class FetchWorker:
 
         if not cleared:
             raise RuntimeError(f"Worker {self.worker_id}: Cloudflare 驗證逾時")
+
+        # Cloudflare 通過後，用 CDP 開 SSL 忽略（代理 CONNECT 隧道的證書問題）
+        if self.proxy_url:
+            try:
+                cdp = self._context.pages[0]
+                client = await cdp.context.new_cdp_session(cdp)
+                await client.send("Security.setIgnoreCertificateErrors", {"ignore": True})
+            except Exception:
+                pass
+
+        # 省流量：攔截不需要的資源（analytics、支付SDK、字型、圖片）
+        try:
+            await self._page.route("**/*", self._route_handler)
+        except Exception:
+            pass
 
         tag = f" via {self.proxy_name}" if self.proxy_url else ""
         logger.info(f"Worker {self.worker_id}: Cloudflare 通過{tag}")
@@ -971,6 +1083,25 @@ class FetchWorker:
                 except Exception:
                     pass
         return False
+
+    _BLOCKED_DOMAINS = (
+        "googletagmanager.com", "google-analytics.com", "googleadservices.com",
+        "doubleclick.net", "az416426.vo.msecnd.net", "pay.google.com",
+        "js.tappaysdk.com", "fonts.googleapis.com", "fonts.gstatic.com",
+        "www.google.com/recaptcha", "www.gstatic.com/recaptcha",
+        "facebook.net", "connect.facebook.net",
+    )
+
+    async def _route_handler(self, route):
+        url = route.request.url
+        rtype = route.request.resource_type
+        if rtype in ("image", "media", "font", "stylesheet"):
+            await route.abort()
+            return
+        if any(d in url for d in self._BLOCKED_DOMAINS):
+            await route.abort()
+            return
+        await route.continue_()
 
     async def _click_turnstile(self, page=None):
         page = page or self._page
@@ -1166,8 +1297,8 @@ class BatchProcessor:
         # 防火牆預檢：用第一顆 proxy 測試 CONNECT 隧道，偵測企業防火牆（FortiGate 等）
         # 若 HTTP 被擋但 SOCKS5 可通，自動切換協議繼續跑，不中斷
         self._force_socks5 = False
+        self._use_goto = False  # FortiGate 偵測到時自動切換成 page.goto() 模式
         if p_url and "dataimpulse" not in p_url.lower():
-            _report("正在預檢 Proxy 連線（偵測防火牆封鎖）...")
             fw_result = await _check_firewall_blocking(p_url)
             if fw_result["http_ok"]:
                 _report("Proxy 連線正常（HTTP CONNECT）")
@@ -1559,18 +1690,33 @@ class BatchProcessor:
                         queue.appendleft((idx, plate, attempt))
                     break
 
-                raw = await worker.fetch_one(plate)
+                # FortiGate 防火牆環境：改用 page.goto() 全頁導航繞過 Application Control
+                if self._use_goto:
+                    parsed = await worker.query_plate(plate)
+                    parsed.index = idx
+                    _sync_real_bytes(0)
+                else:
+                    raw = await worker.fetch_one(plate)
 
-                # 累計實際流量（優先使用 ProxyRelay 真實轉發流量，並支援瀏覽器回傳的 bodyLen）
-                body_len = raw.get("bodyLen") or len(raw.get("body", ""))
-                _sync_real_bytes(body_len)
+                    # 累計實際流量（優先使用 ProxyRelay 真實轉發流量，並支援瀏覽器回傳的 bodyLen）
+                    body_len = raw.get("bodyLen") or len(raw.get("body", ""))
+                    _sync_real_bytes(body_len)
 
-                parsed = _parse_fetch_result(raw, plate)
-                parsed.index = idx
+                    parsed = _parse_fetch_result(raw, plate)
+                    parsed.index = idx
+
+                    # 偵測到 FortiGate 防火牆 → 自動切換成 page.goto() 模式
+                    if parsed.error and "FIREWALL_BLOCKED" in parsed.error:
+                        logger.warning(f"Worker {wid}: 偵測到 FortiGate 防火牆封鎖 fetch()，自動切換成全頁導航模式")
+                        self._use_goto = True
+                        # 把這筆車牌放回佇列用 goto 模式重查
+                        async with lock:
+                            queue.appendleft((idx, plate, attempt))
+                        continue
 
                 if parsed.blocked:
                     self.limiter.blocks += 1
-                    is_hard = _is_hard_blocked(raw.get("body", ""))
+                    is_hard = _is_hard_blocked(raw.get("body", "") if not self._use_goto else "")
                     if on_blocked:
                         try:
                             on_blocked(idx, plate, 0)

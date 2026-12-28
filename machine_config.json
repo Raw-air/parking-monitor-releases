@@ -1,0 +1,11 @@
+{
+  "machine_slot": "A",
+  "low_ram_idle": false,
+  "preferred_users": 5,
+  "custom_dbf_label": "",
+  "pair_code": "",
+  "proxy_quota_gb": 0.0,
+  "quota_reset_day": 1,
+  "quota_cycle_start": "",
+  "quota_base_bytes": 0
+}

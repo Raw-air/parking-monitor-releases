@@ -4,7 +4,7 @@
 """
 
 APP_NAME = "黑名單車輛停車監控系統"
-APP_VERSION = "2.5.4"
+APP_VERSION = "2.6.0"
 
 # GitHub 線上自動更新倉庫（公開更新包不含任何明文帳密、proxies.enc 或 DBF 名單）
 GITHUB_REPO = "Raw-air/parking-monitor-releases"

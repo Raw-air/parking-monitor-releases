@@ -22,7 +22,7 @@ import os
 import sys
 import time
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -36,6 +36,7 @@ from plate_reader import (
     load_pool, load_priority, remove_priority, sample_with_priority, plate_key,
 )
 from proxy_manager import load_proxies, partition_proxies_for_machine
+from traffic_tracker import tracker as traffic_tracker
 from discord_notifier import (
     send_blacklist_alert, send_error_notice,
     send_cycle_start, send_progress, send_cycle_done,
@@ -64,6 +65,26 @@ STABILITY_HEADERS = [
     "成功率%", "被限流次數", "自動過驗證", "Worker存活",
     "命中數", "耗時(分)", "速度(筆/秒)",
 ]
+
+# 營業時間設定（只在這個時段查 uTagGo）
+OPERATING_HOUR_START = 9
+OPERATING_HOUR_END = 22
+
+
+def is_within_operating_hours() -> bool:
+    """檢查目前時間是否在營業時段（09:00-22:00）內。"""
+    now = datetime.now()
+    return OPERATING_HOUR_START <= now.hour < OPERATING_HOUR_END
+
+
+def seconds_until_next_operating_start() -> float:
+    """計算距離下一個營業時段開始還有幾秒。"""
+    now = datetime.now()
+    if now.hour < OPERATING_HOUR_START:
+        target = now.replace(hour=OPERATING_HOUR_START, minute=0, second=0, microsecond=0)
+    else:
+        target = (now + timedelta(days=1)).replace(hour=OPERATING_HOUR_START, minute=0, second=0, microsecond=0)
+    return max(0, (target - now).total_seconds())
 
 
 def record_stability(
@@ -421,6 +442,19 @@ async def run_one_cycle(
         unalerted = [m for m in matches if m["plate"] not in alerted_plates]
         if unalerted:
             send_blacklist_alert(unalerted, parkboss_debts=parkboss_debts)
+
+        # 記錄本輪流量到持久化流量追蹤器
+        try:
+            tb = getattr(processor, 'total_bytes', 0)
+            traffic_tracker.record_session(
+                bytes_used=tb,
+                queries=total - len(failed),
+                platform="utaggo",
+                cycle=cycle,
+                duration_secs=elapsed,
+            )
+        except Exception as e:
+            logger.warning(f"流量記錄失敗: {e}")
 
         return {
             "total": total,
@@ -1230,6 +1264,23 @@ async def scheduler(
 
     try:
         while True:
+            # 營業時間檢查：uTagGo 只在 09:00-22:00 運作（手機代理省流量）
+            if mode in ("utaggo", "both") and use_proxy and not is_within_operating_hours():
+                wait_secs = seconds_until_next_operating_start()
+                next_start = datetime.fromtimestamp(time.time() + wait_secs)
+                logger.info(f"\n{'━' * 60}")
+                logger.info(f"⏸️ 目前時間不在營業時段（{OPERATING_HOUR_START:02d}:00-{OPERATING_HOUR_END:02d}:00）")
+                logger.info(f"   下次開始查詢: {next_start:%Y/%m/%d %H:%M:%S}（{wait_secs / 3600:.1f} 小時後）")
+                logger.info(f"   省流量待機中...")
+                logger.info(f"{'━' * 60}")
+                # 釋放 Chrome 記憶體
+                if shared_processor is not None:
+                    logger.info("  [省流量待機] 釋放所有背景瀏覽器，營業時間到了再自動喚醒")
+                    await shared_processor.close()
+                    shared_processor = None
+                await asyncio.sleep(wait_secs)
+                continue
+
             cycle += 1
             now = datetime.now().strftime("%Y/%m/%d %H:%M:%S")
             logger.info(f"\n{'━' * 60}")
@@ -1442,8 +1493,23 @@ async def scheduler(
                 logger.warning(f"本輪超過 {interval_minutes} 分鐘，立即開始下一輪"
                                f"（建議減少 --count 或增加 --users）")
                 continue
-            next_at = datetime.fromtimestamp(time.time() + wait).strftime("%H:%M:%S")
-            logger.info(f"\n下一輪將於 {next_at} 開始（{wait / 60:.1f} 分鐘後）")
+
+            # 下一輪如果會落在營業時間外，直接等到明天 9:00
+            next_cycle_time = time.time() + wait
+            next_hour = datetime.fromtimestamp(next_cycle_time).hour
+            if mode in ("utaggo", "both") and use_proxy and not (OPERATING_HOUR_START <= next_hour < OPERATING_HOUR_END):
+                wait = seconds_until_next_operating_start()
+                next_at = datetime.fromtimestamp(time.time() + wait).strftime("%Y/%m/%d %H:%M")
+                logger.info(f"\n下一輪超出營業時間（{OPERATING_HOUR_START:02d}:00-{OPERATING_HOUR_END:02d}:00），"
+                            f"將於 {next_at} 自動恢復（{wait / 3600:.1f} 小時後）")
+                # 釋放 Chrome 記憶體過夜
+                if shared_processor is not None:
+                    logger.info("  [省流量待機] 釋放所有背景瀏覽器，明天營業時間自動喚醒")
+                    await shared_processor.close()
+                    shared_processor = None
+            else:
+                next_at = datetime.fromtimestamp(time.time() + wait).strftime("%H:%M:%S")
+                logger.info(f"\n下一輪將於 {next_at} 開始（{wait / 60:.1f} 分鐘後）")
             await asyncio.sleep(wait)
     finally:
         if shared_processor is not None:
@@ -1485,17 +1551,17 @@ def main():
         """,
     )
     parser.add_argument("--once", action="store_true", help="只執行一次")
-    parser.add_argument("--interval", type=int, default=30, help="查詢間隔(分鐘)")
-    parser.add_argument("--users", type=int, default=5, help="Worker 數（每個=獨立 Proxy IP），預設 5")
+    parser.add_argument("--interval", type=int, default=60, help="查詢間隔(分鐘)，預設 60")
+    parser.add_argument("--users", type=int, default=5, help="Worker 數（每個=獨立 Proxy IP），手機代理預設 5")
     parser.add_argument("--tabs", type=int, default=1, help="（相容用，已不需要多分頁）")
-    parser.add_argument("--target", type=int, default=2000, help="目標速度：每 30 分鐘筆數")
+    parser.add_argument("--target", type=int, default=300, help="目標速度：每小時筆數，預設 300")
     parser.add_argument(
         "--source", choices=["dbf", "watchlist"], default="dbf",
         help="車牌來源: dbf=CAR2.DBF (預設), watchlist=watchlist.txt",
     )
     parser.add_argument(
-        "--count", type=int, default=None,
-        help="隨機抽取筆數（不指定=全部）。每輪重新抽樣。",
+        "--count", type=int, default=300,
+        help="每輪查詢筆數，預設 300（每小時 300 筆）。每輪重新抽樣。",
     )
     parser.add_argument(
         "--headless", action="store_true",

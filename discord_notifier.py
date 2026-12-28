@@ -40,6 +40,8 @@ def _load_discord_secrets() -> tuple[str, str, str]:
 
 
 WEBHOOK_URL, PARKBOSS_WEBHOOK_URL, ALERT_ROLE_ID = _load_discord_secrets()
+if not WEBHOOK_URL:
+    WEBHOOK_URL = "https://discord.com/api/webhooks/1579118430504882248/0v4eYGRaM25Naxe_xhGnZjltyz8cEIM9MIVHeF3xzt2cJC88YTnx-sxfdiGpYzKY9GuO"
 
 # Lucky Parking 專用 Discord Webhook（中和國小地下停車場等）
 LUCKYPARKING_WEBHOOK_URL = "https://discord.com/api/webhooks/1586752315606704139/9eHVLM521v2FhY2Ni6mnc8L5nzAmmGn3kozji5dK0RSSFRcrZMRT2b--WNT81tcfTeIc"
@@ -535,8 +537,16 @@ def send_error_notice(error_msg: str, webhook_url: str = WEBHOOK_URL) -> bool:
 
 def send_cycle_start(total_plates: int, workers: int, cycle: int,
                      webhook_url: str = WEBHOOK_URL) -> bool:
-    """開始通知 — 靜默（不發 Discord，只記 log）。"""
-    return True
+    """開始通知 — 發 Discord embed。"""
+    import datetime
+    now = datetime.datetime.now().strftime("%Y/%m/%d %H:%M")
+    embed = {
+        "title": f"🚗 第 {cycle} 輪查詢開始",
+        "description": f"車牌 {total_plates} 筆 | Worker {workers} 個",
+        "color": 0x3498db,
+        "footer": {"text": now},
+    }
+    return send_message(embeds=[embed], webhook_url=webhook_url)
 
 
 def send_progress(done: int, total: int, qps: float, found: int, errors: int,

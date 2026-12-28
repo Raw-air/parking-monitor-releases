@@ -918,7 +918,7 @@
           <span>名單管理 <b id="abListCount">--</b> 筆</span>
         </button>
 
-        <span class="ab-desc only-ut">每 <b>30 分鐘</b>一輪，每輪最多抽 <b>2,000 筆</b>查 uTagGo 停車場（需要代理 IP）。新匯入的車牌優先查。</span>
+        <span class="ab-desc only-ut">每 <b>60 分鐘</b>一輪，每輪查 <b>300 筆</b> uTagGo 停車場（手機代理 IP）。營業時間 09:00-22:00。</span>
         <span class="ab-desc only-pb">每天 <b>17:00、00:00</b> 資料更新後查一遍，找<b>北部 7 縣市當日</b>的路邊停車單。</span>
         <span class="ab-desc only-f88">每 <b>30 分鐘</b>一輪，查名單上的車是否停在台灣聯通 <b>396 個停車場</b>（不需代理 IP，名單上限 <b>40 筆</b>）。</span>
         <span class="ab-desc only-lp">每 <b>30 分鐘</b>一輪，查名單上的車是否停在 <b>Lucky Parking 中和國小地下停車場</b>（每筆間隔 8 秒模擬真人，不會被限流）。</span>
@@ -933,7 +933,7 @@
           <div class="thread-box" title="同時開啟的 IP 通道數（老電腦/Win7 建議 4~6 開最省記憶體）">
             <span class="lbl">並行</span>
             <button id="btnMinus" class="step-btn" onclick="stepUsers(-1)">−</button>
-            <input id="usersSlider" type="range" min="1" max="20" value="8" oninput="onUsersChange()" />
+            <input id="usersSlider" type="range" min="1" max="20" value="5" oninput="onUsersChange()" />
             <button id="btnPlus" class="step-btn" onclick="stepUsers(1)">+</button>
             <span id="usersVal" class="thread-val">8 開</span>
           </div>
@@ -950,7 +950,7 @@
         <div class="gauge-card g-ut only-ut">
           <div class="gauge-hdr">
             <span class="g-title"><i class="g-mark"></i>uTagGo 速度表</span>
-            <span class="g-peak" id="utList" title="名單超過 2,000 筆時，每輪抽 2,000 筆查，新匯入的先查"></span>
+            <span class="g-peak" id="utList" title="名單超過 300 筆時，每輪抽 300 筆查，新匯入的先查"></span>
             <span class="g-peak">峰值 <b id="utPeak">0.00</b> /s</span>
           </div>
           <svg id="gaugeUT" class="gauge-svg" viewBox="0 0 300 260"></svg>
@@ -1383,7 +1383,7 @@
   </div>
 
 <script>
-let usersCount = 8;
+let usersCount = 5;
 let machineSlot = "A";
 let slotDetected = false;
 let syncOffReason = "";
@@ -1802,12 +1802,12 @@ async function startScan() {
     body: JSON.stringify({
       target: "utaggo",
       source: "dbf",
-      count: "2000",
+      count: "300",
       users: usersCount,
       machine_slot: machineSlot,
       low_ram_idle: lowRamIdle,
       speed: "slow",
-      interval: "30",
+      interval: "60",
       headless: true,
       once: false,
       no_proxy: false,
@@ -2421,7 +2421,7 @@ async function pollState() {
       sub.title = sub.textContent;
     }
 
-    const tot = s.total || Math.min(2000, listCounts.utaggo);
+    const tot = s.total || Math.min(300, listCounts.utaggo);
     const drawerTitle = {
       utaggo: `uTagGo 本輪 ${tot.toLocaleString()} 筆`,
       parkboss: `路邊 這次更新 ${pbShown.toLocaleString()} 筆`,
@@ -2537,7 +2537,7 @@ function escHtml(t) {
 
 const LIST_NAMES = { utaggo: "uTagGo", parkboss: "路邊停車", fortune88: "台灣聯通", luckyparking: "Lucky Parking", govparking: "雙北停車費" };
 const LIST_INFO = {
-  utaggo: "這份名單只給 <b>uTagGo</b> 用。每輪最多查 2,000 筆，名單更多時每輪隨機抽，新匯入的車牌排最前面先查。",
+  utaggo: "這份名單只給 <b>uTagGo</b> 用。每輪查 300 筆（每小時一輪），名單更多時每輪隨機抽，新匯入的車牌排最前面先查。",
   parkboss: "這份名單只給 <b>路邊停車</b> 用。每次資料更新（17:00、00:00）最多查 5,000 筆，超過的下次更新接著查。",
   fortune88: "這份名單只給 <b>台灣聯通</b> 用，跟其他平台完全分開。每 30 分鐘把整份名單查一遍，<b style='color:var(--warning)'>上限 40 筆</b>（每台車要查 396 個停車場，太多台 30 分鐘跑不完）。",
   luckyparking: "這份名單只給 <b>Lucky Parking</b> 用（中和國小地下停車場）。每 30 分鐘查一輪，每筆間隔 8 秒模擬真人操作，不需代理 IP。被限流會自動等待再重試。",
