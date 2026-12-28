@@ -162,8 +162,12 @@ def send_blacklist_alert(matches: list[dict], webhook_url: str = WEBHOOK_URL,
         "footer": {"text": f"uTagGo 即時通報 · {_machine_tag()} | {now}"},
     }
 
-    content = f"<@&{role_id}>"
-    mentions = {"roles": [role_id]}
+    if role_id:
+        content = f"<@&{role_id}>"
+        mentions = {"roles": [role_id]}
+    else:
+        content = None
+        mentions = None
 
     return send_message(content=content, embeds=[embed],
                         webhook_url=webhook_url, allowed_mentions=mentions)
